@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: rxlogix-website
+    runtime: node
+    plan: free
+    region: singapore
+    buildCommand: npm ci && npm run build
+    startCommand: npm start
+    healthCheckPath: /healthz
+    autoDeployTrigger: "off"
+    envVars:
+      - key: NODE_VERSION
+        value: "24.14.0"
+      - key: PUBLIC_INDEX
+        value: "no"
+      - key: LIVE_LEADS
+        value: "no"

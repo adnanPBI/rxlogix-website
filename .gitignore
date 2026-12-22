@@ -1,0 +1,8 @@
+node_modules
+dist
+.receipts
+.env*
+.vercel
+
+qa/
+.ssr.mjs

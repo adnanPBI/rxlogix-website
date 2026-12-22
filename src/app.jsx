@@ -1,0 +1,1850 @@
+import regions from "./regions.json";
+import { h, Fragment, hydrate, render } from "preact";
+import {
+  useState as state,
+  useEffect as effect,
+  useRef as ref,
+} from "preact/hooks";
+import {
+  modules as M,
+  domains as D,
+  core,
+  group,
+  pages as P,
+  product as prod,
+  domain as dom,
+  cats,
+  resources as R,
+  article,
+} from "./data.js";
+import films from "./film.json";
+let path, ja, idx, dx, resource;
+const t = (s) =>
+    typeof s === "string" ? s.split("|")[+ja] || s.split("|")[0] : s,
+  url = (p) => (ja ? "/ja" : "") + "/" + (p ? p + "/" : ""),
+  name = (p) => t(P[p]);
+const arrow = "ArrowRight",
+  rx = "https://rxlogix.com/";
+const I = ({ n = arrow, size = 20 }) => (
+  <svg
+    aria-hidden="true"
+    width={size}
+    height={size}
+    class="ico"
+    viewBox="0 0 24 24"
+  >
+    <use href={"/icons.svg#" + n} />
+  </svg>
+);
+function A({ p = "", children, c = "", icon, ...props }) {
+  return (
+    <a class={c} href={url(p)} {...props}>
+      {children || name(p)}
+      {icon && <I n={icon} />}
+    </a>
+  );
+}
+const link = (p, s) => (
+    <A p={p} c="line" icon={arrow}>
+      {t(s)}
+    </A>
+  ),
+  external = (p, s) => (
+    <a class="line" href={p.includes(":") ? p : rx + p + "/"}>
+      {t(s || "View original|公式ページ")}
+      <I n="ArrowUpRight" />
+    </a>
+  );
+const demo = () => (
+  <A
+    p="request-a-demo"
+    c="btn demo"
+    icon={arrow}
+    href={
+      url("request-a-demo") +
+      (idx >= 0 || dx >= 0
+        ? "?product=" +
+          (idx >= 0 ? idx : D[dx][5]) +
+          (dx >= 0 ? "&domain=" + dx : "")
+        : "")
+    }
+  />
+);
+const kicker = (s) => <div class="kicker">{t(s)}</div>;
+const groups = [
+  "Case management|症例管理",
+  "Reporting|報告",
+  "Signal detection|シグナル検出",
+  "Shared data|共通データ",
+];
+const value = [
+  "why-rxlogix",
+  "build-vs-buy",
+  "ownership-costs",
+  "roi",
+  "regulatory-adoption",
+  "innovation",
+  "trust",
+];
+const company = [
+  "company",
+  "leadership",
+  "locations",
+  "partners",
+  "careers",
+  "contact",
+];
+const menus = {
+  platform: ["platform", "platform/architecture", ...value],
+  solutions: ["solutions", ...D.map((_, i) => dom(i))],
+  "pvone-ai": ["pvone-ai", "pvone-ai/agents", "pvone-ai/governance"],
+  interact: ["interact", ...Object.keys(cats)],
+  company,
+};
+const param = (k) =>
+  typeof window === "undefined"
+    ? ""
+    : new URLSearchParams(location.search).get(k) || "";
+function query(k, v) {
+  let u = new URL(location);
+  if (v !== "") u.searchParams.set(k, v);
+  else u.searchParams.delete(k);
+  history.replaceState(null, "", u);
+}
+function track(event) {
+  if (localStorage.rxConsent === "yes") {
+    window.dataLayer = window.dataLayer || [];
+    window.dataLayer.push({ event, page: path, language: ja ? "ja" : "en" });
+  }
+}
+function useFilter(k) {
+  let [v, set] = state("");
+  effect(() => set(param(k)), []);
+  return [
+    v,
+    (x) => {
+      set(x);
+      query(k, x);
+    },
+  ];
+}
+function Header() {
+  const [open, set] = state(""),
+    box = ref(),
+    trigger = ref();
+  function close() {
+    set("");
+    trigger.current?.focus();
+  }
+  effect(() => {
+    function out(e) {
+      if (!box.current.contains(e.target)) set("");
+    }
+    function key(e) {
+      if (e.key === "Escape" && box.current.contains(e.target)) close();
+    }
+    document.addEventListener("pointerdown", out);
+    document.addEventListener("focusin", out);
+    document.addEventListener("keydown", key);
+    return () => {
+      document.removeEventListener("pointerdown", out);
+      document.removeEventListener("focusin", out);
+      document.removeEventListener("keydown", key);
+    };
+  }, []);
+  const toggle = (k) => ({
+    onClick: (e) => {
+      trigger.current = e.currentTarget;
+      set(open === k ? "" : k);
+    },
+    "aria-expanded": open === k,
+  });
+  const language = (
+    <a
+      class="lang"
+      title={ja ? "English" : "日本語"}
+      href={(ja ? "" : "/ja") + "/" + (path ? path + "/" : "")}
+      onClick={(e) => (e.currentTarget.search = location.search)}
+      aria-label={ja ? "English" : "日本語"}
+    >
+      <I n="Globe" size={18} />
+      {ja ? "JA" : "EN"}
+      <I n="ChevronDown" size={13} />
+    </a>
+  );
+  function panel(k) {
+    return (
+      <div class={"panel " + (k === "platform" ? "mega" : "")}>
+        <div class="wrap">
+          {k === "platform" && (
+            <div class="menuGrid">
+              {groups.map((g, j) => (
+                <div>
+                  <strong>{t(g)}</strong>
+                  {M.map((m, i) => group(i) === j && <A p={prod(i)} />)}
+                  {j === 3 && <A p="platform/architecture" icon={arrow} />}
+                </div>
+              ))}
+            </div>
+          )}
+          <div class="menuList">
+            {menus[k]
+              .filter((p) => p !== "platform/architecture")
+              .map((p, i) => (
+                <A c={i ? "" : "line"} p={p}>
+                  {!i
+                    ? t(
+                        {
+                          platform: "All products|全製品",
+                          solutions: "Explore by business need|課題別に探す",
+                          interact: "All resources|すべての資料",
+                          company: "About us|企業概要",
+                          "pvone-ai": "AI capabilities|AI機能",
+                        }[k],
+                      )
+                    : name(p)}
+                </A>
+              ))}
+          </div>
+        </div>
+      </div>
+    );
+  }
+  return (
+    <header ref={box}>
+      <a href="#main" class="skip">
+        {t("Skip to content|本文へ")}
+      </a>
+      <div class="wrap bar">
+        <A c="logo">
+          <img src="/media/logo.png" alt="RxLogix" />
+        </A>
+        <nav>
+          {Object.keys(menus).map((k) => (
+            <div>
+              <button {...toggle(k)}>
+                {name(k)}
+                <I n="ChevronDown" size={14} />
+              </button>
+              {open === k && panel(k)}
+            </div>
+          ))}
+        </nav>
+        <div class="tools">
+          <A p="site-search" aria-label={name("site-search")}>
+            <I n="Search" size={21} />
+          </A>
+          {language}
+          {demo()}
+          <button
+            class="mobile"
+            aria-label={t("Menu|メニュー")}
+            {...toggle("mobile")}
+          >
+            <I n={open === "mobile" ? "X" : "Menu"} size={24} />
+          </button>
+        </div>
+      </div>
+      {open === "mobile" && (
+        <div class="drawer">
+          <div class="wrap row">
+            {language}
+            <A p="site-search" icon="Search" />
+          </div>
+          {Object.keys(menus).map((k) => (
+            <>
+              <h3>{name(k)}</h3>
+              {panel(k)}
+            </>
+          ))}
+        </div>
+      )}
+    </header>
+  );
+}
+function Footer() {
+  return (
+    <>
+      {!["request-a-demo", "confirmation", "safety-reporting", "404"].includes(
+        path,
+      ) && (
+        <div class="strip">
+          <div class="wrap row">
+            <h2>{t("See RxLogix in action.|RxLogixを実際に体験。")}</h2>
+            {demo()}
+          </div>
+        </div>
+      )}
+      <footer>
+        <div class="wrap">
+          <div class="foot">
+            <div>
+              <A c="logo">
+                <img width="130" src="/media/logo.png" alt="RxLogix" />
+              </A>
+              <p>
+                {t(
+                  "Unified drug safety platform|統合医薬品安全性プラットフォーム",
+                )}
+              </p>
+            </div>
+            {[
+              ["platform", "solutions", "pvone-ai", "interact"],
+              ["company", "careers", "contact", "partners"],
+              ["trust", "safety-reporting", "privacy"],
+            ].map((l) => (
+              <div>
+                {l.map((p) => (
+                  <A p={p} />
+                ))}
+              </div>
+            ))}
+          </div>
+          <div class="row fine">
+            <span>
+              {t(
+                "Independent website concept · Sample data only|独立したサイト提案・サンプルデータのみ",
+              )}
+            </span>
+            <A p="privacy">{t("Cookie choices|Cookieの設定")}</A>
+          </div>
+        </div>
+      </footer>
+    </>
+  );
+}
+function Media({ kind, auto = false }) {
+  return (
+    <div class="media">
+      {kind === "audio" ? (
+        <audio controls src="/media/audio.mp3" preload="metadata" />
+      ) : (
+        <video
+          src={"/media/" + kind + ".mp4"}
+          controls
+          playsInline
+          autoPlay={auto}
+          poster={"/media/" + (kind === "brand" ? "hero" : "network") + ".webp"}
+          preload="none"
+          onPlay={(e) => {
+            if (!e.target.dataset.began) {
+              track("film_start");
+              e.target.dataset.began = "1";
+            }
+          }}
+          onEnded={() => track("film_complete")}
+        >
+          {["en", "ja"].map((l, i) => (
+            <track
+              kind="captions"
+              label={i ? "日本語" : "English"}
+              src={"/media/" + kind + i + ".vtt"}
+              srcLang={l}
+              default={i === +ja}
+            />
+          ))}
+        </video>
+      )}
+      <details>
+        <summary>{t("Transcript|文字起こし")}</summary>
+        <p>{films[kind].map((a) => a[+ja]).join(" ")}</p>
+      </details>
+    </div>
+  );
+}
+function Hero() {
+  const [slide, set] = state(0),
+    modal = ref(),
+    [film, show] = state(false);
+  const slides = [
+    [
+      "hero",
+      "Unified drug safety platform|統合医薬品安全性プラットフォーム",
+      <>
+        You discover
+        <br />
+        medicines.
+        <br />
+        We power <em>drug safety.</em>
+      </>,
+      <>
+        医薬品を発見するのはあなた。
+        <br />
+        <em>安全性を支えるのは私たち。</em>
+      </>,
+      "Connect case management, reporting and signal detection with AI in one pharmacovigilance platform.|症例管理、報告、シグナル検出をAIでつなぐ医薬品安全性監視プラットフォーム。",
+      "platform",
+      "Explore the Platform|製品を見る",
+    ],
+    [
+      "network",
+      "PVOne.AI",
+      <>
+        AI assistance.
+        <br />
+        <em>Human decisions.</em>
+      </>,
+      <>
+        AIが支援し、
+        <br />
+        <em>人が判断。</em>
+      </>,
+      "See how a reviewer can trace an AI suggestion back to the original safety report.|AIの提案を元の報告まで追跡する方法をご覧ください。",
+      "pvone-ai",
+      "Explore PVOne.AI|PVOne.AIを見る",
+    ],
+    [
+      "people",
+      "Patient safety|患者安全",
+      <>
+        One platform.
+        <br />
+        <em>Eight domains.</em>
+      </>,
+      <>
+        一つの基盤。
+        <br />
+        <em>八つの領域。</em>
+      </>,
+      "From human health to medical devices, start with the safety question your team needs to answer.|医薬品から医療機器まで、課題に合う製品を探せます。",
+      "solutions",
+      "Explore Solutions|領域を見る",
+    ],
+  ];
+  let s = slides[slide];
+  return (
+    <>
+      <section class={"hero slide" + slide}>
+        <img
+          class="scene"
+          key={slide}
+          src={"/media/" + s[0] + ".webp"}
+          alt=""
+          fetchpriority="high"
+        />
+        <div class="wrap heroInner">
+          <div class="heroText" aria-live="polite" key={slide}>
+            {kicker(s[1])}
+            <h1>{s[ja ? 3 : 2]}</h1>
+            <p>{t(s[4])}</p>
+            <div class="actions">
+              <A p={s[5]} c="btn" icon={arrow}>
+                {t(s[6])}
+              </A>
+              <button
+                class="film"
+                onClick={() => {
+                  show(true);
+                  modal.current.showModal();
+                }}
+              >
+                <span>
+                  <I n="Play" size={15} />
+                </span>
+                {t("Watch Film|動画を見る")}
+              </button>
+            </div>
+          </div>
+          <div class="slideNav">
+            <button
+              aria-label={t("Previous slide|前へ")}
+              onClick={() => set((slide + 2) % 3)}
+            >
+              <I n="ArrowLeft" />
+            </button>
+            <button
+              aria-label={t("Next slide|次へ")}
+              onClick={() => set((slide + 1) % 3)}
+            >
+              <I />
+            </button>
+            <b>0{slide + 1}</b>
+            <div class="meter">
+              {slides.map((_, i) => (
+                <button
+                  aria-label={"Slide " + (i + 1)}
+                  aria-pressed={i === slide}
+                  onClick={() => set(i)}
+                />
+              ))}
+            </div>
+            03
+          </div>
+        </div>
+      </section>
+      <dialog ref={modal} onClose={() => show(false)} aria-label="RxLogix">
+        <div class="row">
+          <b>RxLogix · {t("Concept film|コンセプト動画")}</b>
+          <button
+            aria-label={t("Close|閉じる")}
+            onClick={() => modal.current.close()}
+          >
+            <I n="X" />
+          </button>
+        </div>
+        {film && <Media kind="brand" auto />}
+      </dialog>
+    </>
+  );
+}
+function Equation() {
+  return (
+    <div class="equation">
+      <div class="wrap">
+        {[
+          ["Layers", "3", "Core Products|主要製品", "platform#core"],
+          ["Blocks", "14", "Connected Modules|連携モジュール", "platform"],
+          ["Globe", "8", "Domains|領域", "solutions"],
+          ["BrainCircuit", "1", "Intelligence Layer|AIレイヤー", "pvone-ai"],
+        ].map(([ic, n, title, p], i) => (
+          <>
+            {i > 0 && <I n="X" size={22} />}
+            <a href={p.includes("#") ? url("platform") + "#core" : url(p)}>
+              <I n={ic} size={45} />
+              <span>
+                <b>{n}</b>
+                {t(title)}
+              </span>
+            </a>
+          </>
+        ))}
+      </div>
+    </div>
+  );
+}
+function Preview({ i }) {
+  let n = group(i);
+  return (
+    <div aria-hidden="true" class={"mock m" + n}>
+      <div class="row">
+        <I n={M[i][1]} />
+        {M[i][0]}
+        <I n="Ellipsis" />
+      </div>
+      {n === 0 ? (
+        [0, 1, 2].map((j) => (
+          <div class="faux">
+            <I n={j === 1 ? "Clock" : "CircleCheck"} />
+            <span style={{ width: 45 + j * 9 + "%" }} />
+            <b />
+          </div>
+        ))
+      ) : n === 1 ? (
+        <div class="bars">
+          {[38, 51, 42, 78, 54, 72, 92, 68, 83, 98].map((v) => (
+            <span style={{ height: v + "%" }} />
+          ))}
+        </div>
+      ) : (
+        <svg viewBox="0 0 280 87">
+          <path
+            d="M0 75L38 56 65 63 98 34 125 41 150 12 182 43 213 32 247 54 280 33V86H0"
+            fill="#fff2e7"
+          />
+          <path
+            d="M0 75L38 56 65 63 98 34 125 41 150 12 182 43 213 32 247 54 280 33"
+            stroke="#f56811"
+            stroke-width="3"
+            fill="none"
+          />
+          <circle cx="150" cy="12" r="5" fill="#f56811" />
+        </svg>
+      )}
+    </div>
+  );
+}
+function Core() {
+  return (
+    <section class="pad wrap" id="core">
+      <div class="row lead">
+        <div>
+          {kicker("Core products|主要製品")}
+          <h2>
+            {t(
+              "One platform. Three core products.|一つの基盤、三つの主要製品。",
+            )}
+          </h2>
+        </div>
+        {link("platform/architecture", "View architecture|構成を見る")}
+      </div>
+      <div class="grid">
+        {core.map((i) => (
+          <A p={prod(i)} c="product">
+            <div class="art">
+              <Preview i={i} />
+            </div>
+            <div class="ptext">
+              <small>{t(M[i][2])}</small>
+              <h3>
+                {M[i][0]}
+                <I n="ArrowUpRight" />
+              </h3>
+              <p>{t(M[i][3])}</p>
+            </div>
+          </A>
+        ))}
+      </div>
+    </section>
+  );
+}
+function Home() {
+  return (
+    <>
+      <Hero />
+      <Equation />
+      <Core />
+      <section class="tint">
+        <div class="wrap pad">
+          <div class="row lead">
+            <div>
+              {kicker("Solutions|ソリューション")}
+              <h2>{t("Find your safety domain.|安全性領域を選択。")}</h2>
+            </div>
+            {link("solutions", "All solutions|すべての領域")}
+          </div>
+          <Domains />
+        </div>
+      </section>
+      <AI />
+      <section class="tint">
+        <div class="wrap pad split">
+          <img class="photo" loading="lazy" src="/media/people.webp" alt="" />
+          <div>
+            {kicker("Customer story|導入事例")}
+            <h2>
+              {t("A new home for safety cases.|症例管理を新しい基盤へ。")}
+            </h2>
+            <p>{t(R[3][7])}</p>
+            {link(article(R[3]), "Read the case study|事例を読む")}
+          </div>
+        </div>
+      </section>
+      <div class="wrap pad">
+        <div class="row lead">
+          <h2>{t("The business case|導入効果")}</h2>
+          {link("why-rxlogix")}
+        </div>
+        <List paths={["ownership-costs", "roi", "trust"]} />
+      </div>
+      <section class="tint">
+        <div class="wrap pad">
+          <div class="row lead">
+            <h2>{t("What’s new|最新情報")}</h2>
+            {link("interact", "All resources|全リソース")}
+          </div>
+          <Articles items={[R[0], R[1], R[7]]} />
+        </div>
+      </section>
+    </>
+  );
+}
+function List({ paths }) {
+  return (
+    <div class="list">
+      {paths.map((p) => (
+        <A p={p} icon="ArrowUpRight" />
+      ))}
+    </div>
+  );
+}
+function Filter({ label, items, pair }) {
+  return (
+    <label class="filter">
+      {t(label)}
+      <select value={pair[0]} onChange={(e) => pair[1](e.target.value)}>
+        <option value="">{t("All|すべて")}</option>
+        {items.map(([k, v]) => (
+          <option value={k}>{t(v)}</option>
+        ))}
+      </select>
+    </label>
+  );
+}
+const productOptions = M.map((m, i) => [i, m[0]]),
+  domainOptions = D.map((m, i) => [i, m[2]]);
+function Domains({ full }) {
+  const filter = useFilter("product");
+  return (
+    <>
+      {full && (
+        <div class="filters">
+          <Filter
+            label="Product|製品"
+            items={productOptions.filter(([i]) => D.some((d) => d[5] === i))}
+            pair={filter}
+          />
+          <button onClick={() => filter[1]("")}>{t("Reset|リセット")}</button>
+        </div>
+      )}
+      <div class="grid four">
+        {D.map(
+          (d, i) =>
+            (!full || !filter[0] || d[5] == filter[0]) && (
+              <A p={dom(i)} c="tile">
+                <I n={d[1]} size={31} />
+                <h3>{t(d[2])}</h3>
+                <p>{t(d[3])}</p>
+                <I n="ArrowUpRight" />
+              </A>
+            ),
+        )}
+      </div>
+    </>
+  );
+}
+function Platform() {
+  let [f, set] = useFilter("group"),
+    arch = path !== "platform";
+  return (
+    <>
+      {!arch && <Core />}
+      <div class="wrap pad" id="modules">
+        <div class="row lead">
+          <h2>
+            {t(
+              arch
+                ? "How the platform connects|連携の仕組み"
+                : "All 14 modules|14のモジュール",
+            )}
+          </h2>
+          {arch && link("platform")}
+        </div>
+        {arch && (
+          <A p="pvone-ai" c="layer">
+            <I n="BrainCircuit" /> PVOne.AI ·{" "}
+            {t("Intelligence across workflows|業務横断のAI")}
+          </A>
+        )}
+        <div class="tabs">
+          {["All|すべて", ...groups].map((g, j) => (
+            <button
+              aria-pressed={f === (j ? String(j - 1) : "")}
+              onClick={() => set(j ? String(j - 1) : "")}
+            >
+              {t(g)}
+            </button>
+          ))}
+        </div>
+        <div class="grid">
+          {M.map(
+            (m, i) =>
+              (f === "" || group(i) == f) && (
+                <A p={prod(i)} c="tile">
+                  <I n={m[1]} size={30} />
+                  <small>{t(m[2])}</small>
+                  <h3>{m[0]}</h3>
+                  <p>{t(m[3])}</p>
+                  <I n="ArrowUpRight" />
+                </A>
+              ),
+          )}
+        </div>
+        {arch && (
+          <A p={prod(13)} c="layer">
+            <I n="Database" /> PV DataHub ·{" "}
+            {t("Shared data foundation|共通データ基盤")}
+          </A>
+        )}
+      </div>
+    </>
+  );
+}
+function Workflow({ lines }) {
+  return (
+    <div class="flow">
+      {lines.map((s, i) => (
+        <div>
+          <b>0{i + 1}</b>
+          <span>{t(s)}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+function Detail() {
+  let m = idx >= 0 ? M[idx] : D[dx],
+    i = idx >= 0 ? idx : m[5],
+    next =
+      idx >= 0
+        ? M.map((x, k) => k)
+            .filter(
+              (k) =>
+                k !== idx &&
+                (group(k) === group(i) || (i === 13 && core.includes(k))),
+            )
+            .slice(0, 3)
+        : [i];
+  return (
+    <>
+      <div class="wrap split overview">
+        <div>
+          {kicker(idx >= 0 ? m[2] : "Solutions|ソリューション")}
+          <h1>{name(path)}</h1>
+          <p>{t(m[3])}</p>
+          {demo()}
+        </div>
+        <div class="productDemo">
+          <Preview i={i} />
+          <small>
+            {t("Illustrative interface · Sample data|画面例・サンプルデータ")}
+          </small>
+        </div>
+      </div>
+      <div class="tint">
+        <div class="wrap pad split">
+          <div>
+            {kicker("Example workflow|業務例")}
+            <h2>{t(idx >= 0 ? m[2] : m[3])}</h2>
+            <p>
+              {t(
+                idx >= 0
+                  ? "Follow a sample from the initial question to the reviewer’s next step.|最初の質問から担当者の次の行動までを追います。"
+                  : m[4],
+              )}
+            </p>
+            {idx === 11 && (
+              <div class="compare">
+                Q1 <meter value="12" max="20" />
+                12
+                <br />
+                Q2 <meter value="18" max="20" />
+                18
+              </div>
+            )}
+            {idx === 9 &&
+              link(article(R[1]), "Watch signal review|シグナル評価を見る")}
+          </div>
+          <Workflow lines={M[i].slice(4, 7)} />
+        </div>
+      </div>
+      <div class="wrap pad">
+        <h2>
+          {t(
+            dx >= 0
+              ? "Where to start|おすすめ製品"
+              : "Related products|関連製品",
+          )}
+        </h2>
+        {dx >= 0 && <p>{t(M[i][3])}</p>}
+        <List paths={next.map(prod)} />
+        <details>
+          <summary>
+            {t("Business value and availability|導入効果と提供地域")}
+          </summary>
+          <p>
+            {t(
+              "Compare review time and rework before and after implementation. Confirm regional availability and configuration with the product team.|導入前後の評価時間と手戻りを比較します。提供地域と設定は製品担当にご確認ください。",
+            )}
+          </p>
+          {link("roi")}
+        </details>
+        <details>
+          <summary>{t("How AI review works|AIによる支援")}</summary>
+          <p>
+            {t(
+              "Explore sample suggestions and reviewer controls. Specific module support depends on your configuration.|提案と確認手順の例をご覧ください。対応機能は構成により異なります。",
+            )}
+          </p>
+          {link("pvone-ai/governance")}
+        </details>
+      </div>
+    </>
+  );
+}
+const agents = [
+  [
+    "Complete a case|症例の補完",
+    "Onset date missing|発現日なし",
+    "Ask for the onset date|発現日を照会",
+    "Case specialist|症例担当者",
+  ],
+  [
+    "Check a report|報告を確認",
+    "Q1 table lacks a filter|第1四半期の表に条件なし",
+    "Limit to Q1 records|第1四半期に限定",
+    "Reporting lead|報告責任者",
+  ],
+  [
+    "Check a signal|シグナル確認",
+    "Two reports share a reference|2件の参照番号が一致",
+    "Compare for duplication|重複の可能性を確認",
+    "Signal assessor|評価者",
+  ],
+];
+function AI() {
+  let [a, set] = state(0),
+    [result, save] = state(""),
+    [edit, change] = state(false),
+    [note, update] = state(""),
+    m = agents[a];
+  return (
+    <section class="wrap pad split" id="review">
+      <div>
+        {kicker("PVOne.AI")}
+        <h2>{t("AI suggests. You decide.|AIが提案し、人が判断。")}</h2>
+        <p>
+          {t(
+            "Trace a suggestion back to the original information. Review, correct or decline it before recording a decision.|元情報から提案を確認し、修正や却下を経て判断を記録します。",
+          )}
+        </p>
+        {path && (
+          <div class="tabs">
+            {agents.map((g, i) => (
+              <button
+                aria-pressed={a === i}
+                onClick={() => {
+                  set(i);
+                  save("");
+                  change(false);
+                }}
+              >
+                {t(g[0])}
+              </button>
+            ))}
+          </div>
+        )}
+        {path
+          ? link(prod(core[a]))
+          : link("pvone-ai", "Explore PVOne.AI|PVOne.AIを見る")}
+      </div>
+      <div class="ai">
+        <div class="row">
+          <strong>
+            <I n="Sparkles" /> PVOne.AI
+          </strong>
+          <small>{t("Simulation|シミュレーション")} · v1.0</small>
+        </div>
+        <p>
+          {t(m[3])} · {t(m[1])}
+        </p>
+        <div class="suggest">
+          <small>{t("Suggested action|提案")} · 94%</small>
+          <h3>{t(m[2])}</h3>
+        </div>
+        {result ? (
+          <div role="status">
+            <p>
+              {t("Decision|判断")} · {result}
+            </p>
+            <button
+              class="line"
+              onClick={() => {
+                save("");
+                change(false);
+              }}
+            >
+              {t("Reset|リセット")}
+            </button>
+          </div>
+        ) : edit ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (note.trim()) save(note);
+            }}
+          >
+            <input
+              aria-label={t("Correction|修正")}
+              value={note}
+              onInput={(e) => update(e.target.value)}
+              required
+            />
+            <button class="line">{t("Save decision|判断を保存")}</button>
+          </form>
+        ) : (
+          <div class="actions">
+            <button class="btn" onClick={() => save(t(m[2]))}>
+              {t("Approve|承認")}
+            </button>
+            <button
+              onClick={() => {
+                update(t(m[2]));
+                change(true);
+              }}
+            >
+              {t("Edit|編集")}
+            </button>
+            <button onClick={() => save(t("Declined|却下"))}>
+              {t("Decline|却下")}
+            </button>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+function Articles({ items }) {
+  return (
+    <div class="grid">
+      {items.map((r) => (
+        <A c="tile article" p={article(r)}>
+          <small>
+            {name(r[0])} · {r[3]}
+          </small>
+          <h3>{t(r[2])}</h3>
+          <p>{t(r[6])}</p>
+          <span class="line">
+            {t(
+              r[1] === "signal-detection"
+                ? "Watch|視聴"
+                : r[0] === "podcasts"
+                  ? "Listen|聴く"
+                  : r[0] === "events" &&
+                      new Date(r[3] + "T23:59:59+09:00") > Date.now()
+                    ? "Registration|参加申込"
+                    : "View details|詳細",
+            )}
+            <I />
+          </span>
+        </A>
+      ))}
+    </div>
+  );
+}
+function Library() {
+  let type = useFilter("format"),
+    mod = useFilter("product"),
+    d = useFilter("domain"),
+    f = type[0] || (path in cats ? path : ""),
+    items = R.filter(
+      (r) =>
+        (!f || f === r[0]) &&
+        (!mod[0] || mod[0] == r[4]) &&
+        (!d[0] || d[0] == r[5]),
+    ).sort((a, b) => b[3].localeCompare(a[3]));
+  let past = (r) => new Date(r[3] + "T23:59:59+09:00") < Date.now();
+  return (
+    <div class="wrap pad">
+      <div class="tabs">
+        <A p="interact" aria-current={!f ? "page" : null}>
+          {t("All|すべて")}
+        </A>
+        {Object.keys(cats).map((k) => (
+          <A
+            p={k}
+            href={
+              url(k) +
+              (typeof window === "undefined"
+                ? ""
+                : location.search
+                    .replace(/format=[^&]*/, "")
+                    .replace(/^\?$/, ""))
+            }
+            aria-current={f === k ? "page" : null}
+          />
+        ))}
+      </div>
+      <div class="filters">
+        <Filter label="Product|製品" pair={mod} items={productOptions} />
+        <Filter label="Domain|領域" pair={d} items={domainOptions} />
+        <button
+          onClick={() => {
+            mod[1]("");
+            d[1]("");
+            type[1]("");
+          }}
+        >
+          {t("Reset filters|絞り込みを解除")}
+        </button>
+      </div>
+      {!items.length ? (
+        <p>
+          {t(
+            "No matches. Reset the filters to see more.|該当なし。絞り込みを解除してください。",
+          )}
+        </p>
+      ) : f === "events" ? (
+        <>
+          <h3>{t("Upcoming|開催予定")}</h3>
+          <Articles items={items.filter((r) => !past(r)).reverse()} />
+          <h3>{t("Past events|過去のイベント")}</h3>
+          <Articles items={items.filter(past)} />
+        </>
+      ) : (
+        <Articles items={items} />
+      )}
+    </div>
+  );
+}
+function Article() {
+  let r = resource;
+  return (
+    <div class="wrap pad split">
+      <div>
+        {kicker(r[6])}
+        <h1>{t(r[2])}</h1>
+        <small>
+          {r[3]} · {name(r[0])}
+        </small>
+        <p>{t(r[7])}</p>
+        {r[8] &&
+          external(
+            r[8],
+            r[1] === "tokyo" &&
+              Date.now() < Date.parse("2027-03-16T23:59:59+09:00")
+              ? "Registration & agenda|申込と日程"
+              : r[0] === "webinars"
+                ? "Official webinar|公式ウェビナー"
+                : "Read original|原文を読む",
+          )}
+        {r[0] === "publications" && (
+          <a class="line" download href={"/checklist" + +ja + ".txt"}>
+            {t("Download checklist|資料をダウンロード")}
+            <I n="Download" />
+          </a>
+        )}
+        <List paths={[prod(r[4]), dom(r[5]), r[0]]} />
+      </div>
+      {r[1] === "signal-detection" ? (
+        <Media kind="signal" />
+      ) : r[0] === "podcasts" ? (
+        <Media kind="audio" />
+      ) : (
+        <img
+          class="photo"
+          src={
+            "/media/" +
+            (r[0] === "case-studies" ? "people" : "network") +
+            ".webp"
+          }
+          alt=""
+        />
+      )}
+    </div>
+  );
+}
+function dist(a, b) {
+  let row = Array.from({ length: b.length + 1 }, (_, i) => i);
+  for (let i = 0; i < a.length; i++) {
+    let prev = row;
+    row = [i + 1];
+    for (let j = 0; j < b.length; j++)
+      row.push(
+        Math.min(
+          prev[j] + (a[i] === b[j] ? 0 : 1),
+          prev[j + 1] + 1,
+          row[j] + 1,
+        ),
+      );
+  }
+  return row[b.length];
+}
+function Search() {
+  let [q, set] = useFilter("q"),
+    x = q.toLowerCase().trim(),
+    u = ref();
+  effect(() => u.current.focus(), []);
+  let rank = Object.keys(P)
+    .filter((k) => k && !["confirmation", "404", "site-search"].includes(k))
+    .map((p) => {
+      let m = M.find((_, i) => prod(i) === p),
+        r = R.find((r) => article(r) === p),
+        s = P[p].toLowerCase(),
+        w = [s, ...(m || []), ...(r || [])].join(" ").toLowerCase();
+      return [
+        p,
+        s === x
+          ? 1
+          : s.includes(x)
+            ? 2
+            : x.split(/\s+/).every((a) => w.includes(a))
+              ? 3
+              : x.length >= 5 && x.length < 40 && dist(x, s) <= 2
+                ? 4
+                : 5,
+      ];
+    })
+    .filter((a) => a[1] < 5)
+    .sort((a, b) => a[1] - b[1]);
+  return (
+    <div class="wrap pad">
+      <input
+        type="search"
+        ref={u}
+        placeholder={t(
+          "Try “aggregate reporting” or “PV Signal”|「症例管理」や「PV Signal」で検索",
+        )}
+        aria-label={name("site-search")}
+        value={q}
+        maxLength="90"
+        onInput={(e) => set(e.target.value)}
+      />
+      <p aria-live="polite">
+        {t(
+          !x
+            ? "Popular destinations|よく見られるページ"
+            : !rank.length
+              ? "No results. Try these pages.|該当なし。こちらをご覧ください。"
+              : rank[0][1] === 4
+                ? "Did you mean…|もしかして"
+                : "Results|検索結果",
+        )}
+      </p>
+      <List
+        paths={
+          x && rank.length
+            ? rank.map((a) => a[0])
+            : ["platform", "solutions", "webinars", "contact"]
+        }
+      />
+    </div>
+  );
+}
+function Demo() {
+  let [busy, lock] = state(false),
+    [err, error] = state({}),
+    [live, mode] = state(false),
+    [id, idSet] = state(""),
+    [receipt, setReceipt] = state(""),
+    [product, choose] = state(""),
+    [country, select] = state(""),
+    form = ref();
+  effect(() => {
+    if (path === "confirmation") {
+      setReceipt(sessionStorage.rxReceipt || "");
+      return;
+    }
+    choose(M[param("product")] ? param("product") : "");
+    idSet(crypto.randomUUID());
+    track("demo_start");
+    fetch("/api/request/")
+      .then((r) => r.json())
+      .then((a) => mode(!!a.live))
+      .catch(() => {});
+  }, []);
+  if (path === "confirmation")
+    return (
+      <div class="wrap pad">
+        <h1>
+          {receipt
+            ? t(
+                receipt.startsWith("TEST")
+                  ? "Test completed|テスト完了"
+                  : "Request received|受付完了",
+              )
+            : t("No recent request|最近の依頼はありません")}
+        </h1>
+        <p>{receipt}</p>
+        <p>
+          {receipt &&
+            t(
+              receipt.startsWith("TEST")
+                ? "Test only. No contact information was sent to sales. For a real meeting, use the official RxLogix contact page.|テスト用です。営業への送信はありません。実際の申込は公式ページへ。"
+                : "The sales team will follow up by email.|営業担当からメールでご連絡します。",
+            )}
+        </p>
+        {external("contact-us", "Official contact page|公式お問い合わせ")}
+        <List paths={["", "platform"]} />
+      </div>
+    );
+  async function submit(e) {
+    e.preventDefault();
+    if (busy) return;
+    const data = Object.fromEntries(new FormData(e.currentTarget)),
+      errors = {};
+    for (let k of ["person", "email", "org", "country", "product"])
+      if (!data[k]?.trim()) errors[k] = t("Required|必須");
+    if (!/^\S+@[^\s@]+\.[^\s@]+$/.test(data.email))
+      errors.email = t(
+        "Enter a valid work email.|有効なメールを入力してください。",
+      );
+    error(errors);
+    if (Object.keys(errors).length) {
+      form.current.elements[Object.keys(errors)[0]].focus();
+      return;
+    }
+    lock(true);
+    try {
+      const source = document.referrer && new URL(document.referrer),
+        campaign =
+          localStorage.rxConsent === "yes"
+            ? JSON.parse(sessionStorage.rxCampaign || "{}")
+            : {};
+      let res = await fetch("/api/request/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          ...(live
+            ? data
+            : {
+                product: data.product,
+                country: data.country,
+                consent: data.consent,
+              }),
+          live,
+          id,
+          domain: param("domain"),
+          locale: ja ? "ja" : "en",
+          source: source?.origin === location.origin ? source.pathname : "",
+          campaign,
+        }),
+      });
+      let out = await res.json();
+      if (!res.ok || !out.reference) throw Error();
+      if (out.storage === "browser")
+        localStorage.setItem(
+          "demo-" + out.reference,
+          JSON.stringify({ reference: out.reference, product: data.product }),
+        );
+      sessionStorage.rxReceipt = out.reference;
+      track("demo_submit");
+      location.assign(url("confirmation"));
+    } catch {
+      error({
+        server: t(
+          "Unable to save. Check the fields and retry.|保存できません。再試行してください。",
+        ),
+      });
+      lock(false);
+    }
+  }
+  let labels = {
+    person: "Full name|氏名",
+    email: "Work email|勤務先メール",
+    org: "Organization|組織名",
+    country: "Country|国",
+    product: "Product interest|関心のある製品",
+  };
+  let locale = new Intl.DisplayNames([ja ? "ja" : "en"], { type: "region" });
+  return (
+    <div class="wrap pad split">
+      <div>
+        <h1>{name(path)}</h1>
+        <p>
+          {t(
+            live
+              ? "Tell our team what you would like to see.|ご希望の製品をお選びください。"
+              : "Test form. Use fictional details. Your name, email and organization stay in this browser. No meeting will be booked.|テスト用です。架空の情報を使用してください。氏名、メール、会社名は送信されず、予約も行われません。",
+          )}
+        </p>
+        {!live &&
+          external(
+            "contact-us",
+            "Request a real demo on RxLogix.com|公式サイトでデモを依頼",
+          )}
+        <p>
+          {t(
+            "Do not enter patient information or safety reports.|患者情報や安全性報告は入力しないでください。",
+          )}
+        </p>
+        {link("safety-reporting")}
+      </div>
+      <form class="request" ref={form} onSubmit={submit} noValidate>
+        {!live && (
+          <button
+            type="button"
+            class="line"
+            onClick={() => {
+              let f = form.current.elements;
+              f.person.value = "Alex Example";
+              f.email.value = "alex@example.org";
+              f.org.value = "Example Lab";
+              select(ja ? "JP" : "US");
+              choose(product || "0");
+            }}
+          >
+            {t("Fill sample details|入力例を使用")}
+          </button>
+        )}
+        {Object.keys(labels).map((k) => {
+          let props = {
+            name: k,
+            required: true,
+            "aria-invalid": !!err[k],
+            "aria-describedby": err[k] ? k + "Err" : undefined,
+          };
+          return (
+            <label>
+              {t(labels[k])}
+              {k === "country" || k === "product" ? (
+                <select
+                  {...props}
+                  value={k === "country" ? country : product}
+                  onChange={(e) =>
+                    (k === "country" ? select : choose)(e.target.value)
+                  }
+                >
+                  <option value="">{t("Select|選択")}</option>
+                  {k === "product"
+                    ? productOptions.map(([i, n]) => (
+                        <option value={i}>{n}</option>
+                      ))
+                    : regions.map((c) => (
+                        <option value={c}>{locale.of(c)}</option>
+                      ))}
+                </select>
+              ) : (
+                <input
+                  {...props}
+                  type={k === "email" ? "email" : "text"}
+                  maxLength="120"
+                  autoComplete={
+                    { person: "name", org: "organization", email: "email" }[k]
+                  }
+                />
+              )}
+              {err[k] && (
+                <span id={k + "Err"} class="err">
+                  {err[k]}
+                </span>
+              )}
+            </label>
+          );
+        })}
+        <label class="check">
+          <input type="checkbox" name="consent" />
+          {t(
+            "Email me product updates (optional)|製品情報の受信を希望（任意）",
+          )}
+        </label>
+        <A c="line" p="privacy" />
+        {err.server && (
+          <p role="alert" class="err">
+            {err.server}
+          </p>
+        )}
+        <button disabled={busy || !id} class="btn">
+          {busy
+            ? "…"
+            : t(
+                err.server
+                  ? "Retry|再試行"
+                  : live
+                    ? "Request a Demo|デモを依頼"
+                    : "Submit test request|テスト送信",
+              )}
+          <I />
+        </button>
+      </form>
+    </div>
+  );
+}
+function Calculator() {
+  const roi = path === "roi",
+    [v, set] = state(roi ? [150, 100] : [50000, 30000, 10000, 24000]),
+    [year, years] = state(3);
+  let labels = roi
+    ? ["Benefit|利益", "Cost|費用"]
+    : [
+        "Build · upfront|開発・初期",
+        "Build · annual|開発・年間",
+        "Buy · upfront|購入・初期",
+        "Buy · annual|購入・年間",
+      ];
+  return (
+    <div class="calc">
+      <h3>{t("Illustrative model · USD|試算・米ドル")}</h3>
+      <p>
+        {t(
+          roi
+            ? "Use benefits and costs for the same period.|同一期間の利益と費用を入力します。"
+            : "Include staffing, hosting, validation, integration, upgrades and licensing.|人員、設備、検証、連携、更新、ライセンスを含めます。",
+        )}
+      </p>
+      <div class="inputs">
+        {labels.map((l, i) => (
+          <label>
+            {t(l)}
+            <input
+              type="number"
+              min="0"
+              step="any"
+              value={v[i]}
+              onInput={(e) =>
+                set(v.map((x, j) => (j === i ? e.target.value : x)))
+              }
+            />
+          </label>
+        ))}
+      </div>
+      {!roi && (
+        <div class="tabs">
+          {[3, 5].map((n) => (
+            <button aria-pressed={n === year} onClick={() => years(n)}>
+              {n}
+              {t(" years|年")}
+            </button>
+          ))}
+        </div>
+      )}
+      <div aria-live="polite">
+        {v.some((x) => x < 0 || x === "") ? (
+          <p class="err">
+            {t("Enter nonnegative amounts.|0以上を入力してください。")}
+          </p>
+        ) : roi ? (
+          <h2>
+            ROI ·{" "}
+            {Number(v[1])
+              ? Math.round(((v[0] - v[1]) / v[1]) * 1000) / 10 + "%"
+              : t("Unavailable|算出不可")}
+          </h2>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                {["Year|年", "Build|開発", "Buy|購入", "Difference|差"].map(
+                  (x) => (
+                    <th>{t(x)}</th>
+                  ),
+                )}
+              </tr>
+            </thead>
+            <tbody>
+              {Array.from({ length: year }, (_, i) => {
+                let a = +v[0] + v[1] * (i + 1),
+                  b = +v[2] + v[3] * (i + 1);
+                return (
+                  <tr>
+                    {[i + 1, a, b, a - b].map((x) => (
+                      <td>{x.toLocaleString()}</td>
+                    ))}
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        )}
+      </div>
+    </div>
+  );
+}
+const info = {
+  company: [
+    "Technology for the people who monitor medicine safety across the world.|世界の医薬品安全性を支える技術。",
+    "RxLogix brings together pharmacovigilance software, implementation services and operational support. Explore the teams and offices behind the platform.|RxLogixは医薬品安全性監視ソフトウェア、導入支援、運用支援を提供しています。",
+    "company",
+  ],
+  partners: [
+    "Work with RxLogix|提携のご相談",
+    "Explore implementation, technology and service partnerships with the alliances team. Use the dedicated partner channel for inquiries.|導入・技術・サービス提携のお問い合わせは専用窓口をご利用ください。",
+    "partnership",
+  ],
+  "why-rxlogix": [
+    "From intake to signal review|受付からシグナル評価まで",
+    "A shared data foundation lets case reviewers, report authors and signal assessors work from the same records. Compare costs and follow the evidence below.|共通基盤で症例評価、報告、シグナル担当者が同じ記録を利用できます。",
+    "platform",
+  ],
+  "build-vs-buy": [
+    "Who will maintain your safety system?|安全性システムを誰が保守しますか",
+    "Compare delivery and ongoing work over the same period. Include the work needed for changing regional reporting rules.|地域ごとの報告ルールの変更対応も含め、同じ期間で比較します。",
+  ],
+  "ownership-costs": [
+    "Plan beyond the first year.|初年度以降の計画",
+    "Separate one-time migration and setup from recurring validation, staffing and subscription costs. The table shows cumulative costs.|初期移行と設定を継続費用から分け、累積費用を比較します。",
+  ],
+  roi: [
+    "Make the baseline explicit.|基準を明確に。",
+    "Measure hours saved against your current process. Subtract implementation and operating costs from the benefit, then divide by total cost.|短縮時間を従来と比較し、利益から費用を引いて総費用で割ります。",
+  ],
+  trust: [
+    "Prepare for a security review.|セキュリティ審査の準備",
+    "Ask the team for current hosting, integration and validation documentation. Confirm scope and dates before relying on a certification.|最新のホスティング、連携、検証資料を担当者に依頼し、認証範囲と日付をご確認ください。",
+    "cloud-operations/hosting",
+  ],
+  "regulatory-adoption": [
+    "Safety surveillance in practice|安全性監視の実際",
+    "Review published examples of surveillance, signal management and analytics in the company’s case study library. References describe deployments and imply no endorsement.|公開導入事例から監視、シグナル管理、分析の実例をご覧ください。導入は推奨を意味しません。",
+    "case-study",
+  ],
+  innovation: [
+    "Product developments|製品の進化",
+    "Follow published software deployments and explore the workflows behind each update.|公開された導入情報と関連業務をご覧ください。",
+    "news",
+  ],
+  "safety-reporting": [
+    "This site cannot receive safety reports.|このサイトでは安全性報告を受け付けていません。",
+    "Use the official reporting channel identified by the product manufacturer or your local medicines authority. Do not send a report through sales, search or a demo form.|製造販売業者または各国の規制当局が指定する公式窓口をご利用ください。営業、検索、デモフォームには送信しないでください。",
+  ],
+  privacy: [
+    "Your preferences|設定",
+    "This submission uses browser storage for preferences and a test reference. Optional measurement is off by default. Only page and action names enter the local analytics queue.|設定とテスト番号をブラウザに保存します。任意の測定は初期設定で無効です。ページと操作名のみが分析用に記録されます。",
+    "rxlogix-privacy-policy",
+  ],
+};
+const locations = [
+  [
+    "United States",
+    "Aventura",
+    "20801 Biscayne Boulevard, Suite 302, FL 33180",
+  ],
+  ["United States", "Princeton", "300 Carnegie Center Dr, Suite 150, NJ"],
+  ["United States", "Irvine", "7545 Irvine Center Drive, Suite 200, CA"],
+  ["Japan", "Tokyo", "18F JR Shinjuku Miraina Tower, 4-1-6 Shinjuku"],
+  ["India", "Noida", "A-1 Windsor IT Park, Sector 125"],
+  ["India", "Bengaluru", "30/A 14th Cross, 9th Main Rd, HSR Layout"],
+  ["United Kingdom", "Essex", "1760, 321–323 High Road, Chadwell Heath"],
+  ["Germany", "Lörrach", "Wallbrunnstraße 24"],
+];
+const people = [
+  [
+    "Raj More",
+    "Chief Architect & CEO|最高経営責任者",
+    "raj-more-chief-architect-ceo",
+  ],
+  [
+    "James Sterling",
+    "Chief Financial Officer|最高財務責任者",
+    "james-sterling",
+  ],
+  ["Stefan Rupp", "VP, Business Development|事業開発担当副社長", "stefan-rupp"],
+  [
+    "Suranjan De",
+    "VP, Client Relations & Product Innovation|顧客関係・製品革新担当副社長",
+    "suranjan-de",
+  ],
+];
+const jobs = [
+  ["Technical Architect", "Engineering", "technical-architect"],
+  ["ETL Test Lead", "Quality", "etl-test-lead"],
+  ["Data Engineer", "Engineering", "data-engineer"],
+  ["Technical Project Manager", "Delivery", "technical-project-manager"],
+];
+function Other() {
+  const area = useFilter("area"),
+    [consent, set] = state("");
+  effect(() => set(localStorage.rxConsent || "no"), []);
+  let entry = info[path],
+    arr = path === "locations" ? locations : jobs,
+    options = Array.from(
+      new Set(arr.map((x) => x[path === "locations" ? 0 : 1])),
+    ).map((x) => [x, x]);
+  return (
+    <section class="wrap pad">
+      <div class="reading">
+        {entry && (
+          <>
+            <h2>{t(entry[0])}</h2>
+            <p>{t(entry[1])}</p>
+            {entry[2] &&
+              external(
+                entry[2],
+                path === "partners"
+                  ? "Partner inquiries|提携窓口"
+                  : path === "privacy"
+                    ? "Corporate privacy policy|公式ポリシー"
+                    : "Visit RxLogix.com|公式サイト",
+              )}
+          </>
+        )}
+        {path === "privacy" && (
+          <>
+            <p role="status">
+              {t(
+                consent === "yes"
+                  ? "Measurement enabled|測定有効"
+                  : "Measurement disabled|測定無効",
+              )}
+            </p>
+            <div class="actions">
+              {["yes", "no"].map((k) => (
+                <button
+                  class="btn"
+                  onClick={() => {
+                    localStorage.rxConsent = k;
+                    set(k);
+                    if (k === "no") {
+                      delete sessionStorage.rxCampaign;
+                      window.dataLayer = [];
+                    }
+                  }}
+                >
+                  {t(
+                    k === "yes"
+                      ? "Allow analytics|分析を許可"
+                      : "Reject or withdraw|拒否・撤回",
+                  )}
+                </button>
+              ))}
+            </div>
+          </>
+        )}
+        {path === "build-vs-buy" &&
+          [
+            [
+              "Cost|費用",
+              "Build budgets include engineering and infrastructure. Compare them with implementation and subscription fees.|開発費とインフラ費を導入費と利用料に対比します。",
+            ],
+            [
+              "Ongoing work|継続作業",
+              "Compare internal maintenance and validation with vendor updates, internal acceptance tests and duplicate data entry.|自社保守と検証をベンダー更新、受入試験、重複入力と比較します。",
+            ],
+            [
+              "AI costs|AI費用",
+              "Include usage, monitoring and reviewer time in both options.|両方で利用費、監視、確認時間を計算します。",
+            ],
+          ].map(([s, b]) => (
+            <details>
+              <summary>{t(s)}</summary>
+              <p>{t(b)}</p>
+            </details>
+          ))}
+        {["ownership-costs", "roi"].includes(path) && <Calculator />}
+        {path === "contact" && (
+          <div class="list">
+            {external("mailto:sales@rxlogix.com", "Sales|営業")}
+            {external("cloud-operations/support-help-desk", "Support|サポート")}
+            {["careers", "partners", "safety-reporting", "locations"].map(
+              (p) => (
+                <A p={p} icon={arrow} />
+              ),
+            )}
+          </div>
+        )}
+        {path === "404" && <List paths={["", "site-search", "contact"]} />}
+        {path === "company" && <List paths={company.slice(1)} />}
+        {path === "innovation" && <Articles items={[R[7], R[2]]} />}
+        {path === "trust" && <List paths={["privacy", "contact"]} />}
+        {value.includes(path) && (
+          <List paths={value.filter((x) => x !== path).concat("webinars")} />
+        )}
+      </div>
+      {path === "leadership" && (
+        <div class="grid">
+          {people.map(([x, y, z]) => (
+            <div class="tile">
+              <h3>{x}</h3>
+              <p>{t(y)}</p>
+              {external(z, "Read biography|略歴")}
+            </div>
+          ))}
+        </div>
+      )}
+      {["careers", "locations"].includes(path) && (
+        <>
+          <div class="filters">
+            <Filter
+              label={
+                path === "locations"
+                  ? "Country|国"
+                  : "Team · Noida, India|チーム・インド"
+              }
+              items={options}
+              pair={area}
+            />
+            {external(
+              path === "locations" ? "contact-us" : "careers",
+              path === "locations"
+                ? "Official directory|公式一覧"
+                : "Check current openings|最新の求人を確認",
+            )}
+          </div>
+          <div class="grid">
+            {arr
+              .filter(
+                (x) => !area[0] || x[path === "locations" ? 0 : 1] === area[0],
+              )
+              .map(([x, y, z]) => (
+                <div class="tile">
+                  <small>{path === "locations" ? x : y}</small>
+                  <h3>{path === "locations" ? y : x}</h3>
+                  {path === "locations" ? (
+                    <p>{z}</p>
+                  ) : (
+                    external(z, "View role|募集内容")
+                  )}
+                </div>
+              ))}
+          </div>
+        </>
+      )}
+    </section>
+  );
+}
+function Parent() {
+  let p = path.includes("/")
+    ? path.split("/")[0]
+    : value.includes(path)
+      ? "platform"
+      : company.includes(path)
+        ? "company"
+        : path in cats
+          ? "interact"
+          : "";
+  return (
+    path && (
+      <div class="wrap crumb" aria-label={t("Breadcrumb|パンくず")}>
+        <A />
+        {p && p !== path && (
+          <>
+            <I n="ChevronRight" size={14} />
+            <A p={p} />
+          </>
+        )}
+        <I n="ChevronRight" size={14} />
+        <span aria-current="page">{name(path)}</span>
+      </div>
+    )
+  );
+}
+function Content() {
+  if (!path) return <Home />;
+  if (idx >= 0 || dx >= 0) return <Detail />;
+  if (resource) return <Article />;
+  if (path === "request-a-demo" || path === "confirmation") return <Demo />;
+  return (
+    <>
+      <div class="banner">
+        <div class="wrap">
+          <h1>{name(path)}</h1>
+        </div>
+      </div>
+      {path.startsWith("platform") ? (
+        <Platform />
+      ) : path === "solutions" ? (
+        <div class="wrap pad">
+          <Domains full />
+        </div>
+      ) : path.startsWith("pvone-ai") ? (
+        <>
+          <AI />
+          <div class="wrap">
+            <List paths={menus["pvone-ai"].filter((p) => p !== path)} />
+          </div>
+        </>
+      ) : path === "interact" || path in cats ? (
+        <Library />
+      ) : path === "site-search" ? (
+        <Search />
+      ) : (
+        <Other />
+      )}
+    </>
+  );
+}
+export function app(p, j) {
+  path = p;
+  ja = j;
+  idx = M.findIndex((m, i) => prod(i) === p);
+  dx = D.findIndex((m, i) => dom(i) === p);
+  resource = R.find((r) => article(r) === p);
+  return (
+    <>
+      <Header />
+      <main id="main">
+        <Parent />
+        <Content />
+      </main>
+      <Footer />
+    </>
+  );
+}
+if (typeof document !== "undefined") {
+  const p = document.body.dataset.path;
+  hydrate(
+    app(p, document.documentElement.lang === "ja"),
+    document.getElementById("app"),
+  );
+  if (idx >= 0) track("product_view");
+  if (localStorage.rxConsent === "yes") {
+    const values = Object.fromEntries(
+      [...new URLSearchParams(location.search)].filter(
+        ([k, v]) =>
+          /^utm_(source|medium|campaign|content|term)$/.test(k) &&
+          /^[\w-]{1,80}$/.test(v),
+      ),
+    );
+    if (Object.keys(values).length)
+      sessionStorage.rxCampaign = JSON.stringify(values);
+  }
+}

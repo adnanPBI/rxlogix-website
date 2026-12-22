@@ -1,0 +1,25 @@
+# RxLogix website
+
+A bilingual design submission. Independent of the corporate site. English and Japanese routes render to static HTML and hydrate with Preact. A small Node server handles requests, media ranges, 404s and queue processing.
+
+## Develop
+
+Use Node 24. Run `npm ci`, `npm run build`, `npm test` and `npm start`. Open http://127.0.0.1:4173. Changes to src or public need another build. The optional UI regression runner uses Python Playwright. Set BROWSER to a Chromium executable and run `python tests/browser.py` with the server stopped. To check a hosted submission instead, set BASE to the HTTPS origin without a trailing slash.
+
+## Render
+
+Use a single Node web service on the free plan. Build with `npm ci && npm run build` and start with `npm start`. Check `/healthz`. The app listens on PORT. A Blueprint is included as an alternative to direct creation. Do not apply it on top of an existing service. Manual deployment is intentional. Free storage is temporary. The submission uses fictional form entries, stores only a test reference, time, locale and product, and sends no leads. The optional analytics setting enables an in-browser event queue only. No optional tracking service is installed.
+
+Keep LIVE_LEADS and PUBLIC_INDEX disabled for the submission. A corporate launch needs approved copy, assets, claims, native translation review, safety reporting procedures, country notices, CDN and DNS, a legacy URL map and user acceptance. Region-specific routing, partner inquiries, jobs, event registration and original studies link out to the company's public pages. Product screens and the AI decisions are illustrative. Recordings are original narrated examples, distinct from official webinars. The brand images and copy need brand-owner review before corporate use.
+
+## Optional Salesforce connector
+
+Do not enable live intake on a free ephemeral instance. Mount a backed-up encrypted persistent disk for one instance. Set DATA_DIR to its absolute private path and PERSISTENT_STORAGE to yes. Store SF_INSTANCE (HTTPS Salesforce origin), SF_CLIENT_ID, SF_CLIENT_SECRET, SF_ENDPOINT (approved /services/apexrest/ path) and ALERT_URL (restricted operations webhook) in service secrets. Set LIVE_LEADS to yes only after testing in a sandbox with synthetic contacts. No credentials belong in this repo.
+
+The customer-owned Apex REST endpoint must upsert by reference, preserve existing owners and apply the indicated US, IN, JP or fallback territory. The JSON contains reference, received, product, locale, person, org, email, country, consent, domain, source, campaign, territory and preserveOwner. Respond with JSON containing the same reference only after durable success. A request is acknowledged locally once SQLite commits. A 30-second worker retries failed requests with backoff. It clears delivered contact payloads. Alerts contain only the reference. Review retention, permissions, backups, restore drills, abuse controls and operational alerting before enabling. An external monitoring service must detect unavailable instances.
+
+## Content and provenance
+
+The product taxonomy and examples follow the supplied project brief. Edit src/data.js and src/film.json for bilingual text. Keep the English and Japanese strings separated by a vertical bar. Prefer independent review before merging. The corporate references used for this concept are https://rxlogix.com/company/ , https://rxlogix.com/company/management-team/ , https://rxlogix.com/contact-us/ , https://rxlogix.com/careers/ , https://rxlogix.com/news/ , https://rxlogix.com/events/ , https://rxlogix.com/webinars/ and https://rxlogix.com/case-study/ . Confirm availability, dates and rights with RxLogix.
+
+The repository software license does not convey rights to third-party marks or materials. The RxLogix logo is from https://rxlogix.com/wp-content/themes/rxlogix-theme/assets/images/home/color-logo.png and is used for brand identification. Generated illustrative imagery, synthetic narration (Piper en_US lessac medium), and sample interface graphics are included. Inter and Lucide licenses are in public/media.
