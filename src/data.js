@@ -1,3 +1,4 @@
+import published from "./approved.json" with { type: "json" };
 export const modules = [
   [
     "PV Case Management",
@@ -351,4 +352,9 @@ export const resources = [
   ],
 ];
 export const article = (r) => r[0] + "/" + r[1];
+for (const [key, copy] of Object.entries(published)) {
+  const [kind, i, j] = key.split(".");
+  const rows = { modules, domains, resources }[kind];
+  if (rows?.[i]?.[j] && typeof copy === "string") rows[i][j] = copy;
+}
 resources.forEach((r) => (pages[article(r)] = r[2]));

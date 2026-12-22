@@ -63,6 +63,7 @@ try:
    L('.menuGrid a[href="/platform/pv-signal/"]').click()
    check('two actions to PV Signal '+str(w),L('h1').inner_text()=='PV Signal')
    L('.overview .btn').click()
+   p.wait_for_function("document.querySelector('[name=product]')?.value==='9'")
    check('context '+str(w),L('[name=product]').input_value()=='9')
    if w==390:
     L('form button.line').click();L('[name=email]').fill('bad');L('form .btn').click()
@@ -70,7 +71,7 @@ try:
     L('[name=email]').fill('test@example.org');L('form .btn').click()
     p.wait_for_timeout(500)
     check('test receipt','TEST-' in L('main').inner_text())
-    p.reload();check('receipt persists','TEST-' in L('main').inner_text())
+    p.reload();p.wait_for_function("document.querySelector('main').innerText.includes('TEST-')");check('receipt persists','TEST-' in L('main').inner_text())
   check('404',go('ja/missing/')==404)
   for w in [360,1440]:
    p.set_viewport_size(dict(width=w,height=844))

@@ -6,3 +6,5 @@ dist
 
 qa/
 .ssr.mjs
+.editor/
+RxLogix_Offline.html

@@ -2,7 +2,7 @@ import regions from "./regions.json";
 import { h, Fragment, hydrate, render } from "preact";
 import {
   useState as state,
-  useEffect as effect,
+  useEffect as effect, useLayoutEffect,
   useRef as ref,
 } from "preact/hooks";
 import {
@@ -1199,7 +1199,7 @@ function Demo() {
     [product, choose] = state(""),
     [country, select] = state(""),
     form = ref();
-  effect(() => {
+  useLayoutEffect(() => {
     if (path === "confirmation") {
       setReceipt(sessionStorage.rxReceipt || "");
       return;

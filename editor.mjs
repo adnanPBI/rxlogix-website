@@ -1,0 +1,229 @@
+import { createServer } from "node:http";
+import {
+  readFileSync,
+  writeFileSync,
+  mkdirSync,
+  existsSync,
+  renameSync,
+} from "node:fs";
+import { modules, domains, resources } from "./src/data.js";
+import { spawnSync } from "node:child_process";
+import { randomUUID } from "node:crypto";
+const editors = {
+  writer: process.env.EDITOR_KEY,
+  reviewer: process.env.REVIEWER_KEY,
+};
+if (
+  !editors.writer ||
+  !editors.reviewer ||
+  editors.writer === editors.reviewer ||
+  [editors.writer, editors.reviewer].some((x) => x.length < 16)
+)
+  throw Error(
+    "Set distinct EDITOR_KEY and REVIEWER_KEY of at least 16 characters in the local environment.",
+  );
+const address = "127.0.0.1:4180";
+mkdirSync(".editor", { recursive: true, mode: 0o700 });
+const file = ".editor/history.json",
+  target = "src/approved.json";
+const load = (p) => JSON.parse(readFileSync(p, "utf8"));
+const write = (p, v) => {
+  writeFileSync(p + ".new", JSON.stringify(v, null, 2));
+  renameSync(p + ".new", p);
+};
+const history = existsSync(file) ? load(file) : [];
+const fields = {};
+for (const [kind, rows, cols] of [
+  ["modules", modules, [2, 3, 4, 5, 6]],
+  ["domains", domains, [3, 4]],
+  ["resources", resources, [2, 6, 7]],
+]) {
+  rows.forEach((r, i) =>
+    cols.forEach((j) => {
+      let k = kind + "." + i + "." + j;
+      fields[k] = {
+        title: r[kind === "modules" ? 0 : 2].split("|")[0] + " / " + j,
+        copy: r[j],
+      };
+    }),
+  );
+}
+const clean = (s) =>
+  String(s)
+    .replaceAll("&", "&amp;")
+    .replaceAll("<", "&lt;")
+    .replaceAll(">", "&gt;")
+    .replaceAll('"', "&quot;");
+function publish() {
+  const now = Date.now(),
+    due = history
+      .filter((v) => v.state === "scheduled" && v.when <= now)
+      .sort((a, b) => a.when - b.when);
+  if (!due.length) return;
+  const old = load(target),
+    next = { ...old };
+  for (const v of due) next[v.key] = v.copy;
+  write(target, next);
+  const build = () =>
+    spawnSync(process.execPath, ["build.mjs"], { stdio: "inherit" }).status ===
+    0;
+  if (!build()) {
+    write(target, old);
+    build();
+    for (const v of due) v.state = "failed";
+  } else
+    for (const v of due) {
+      v.state = "published";
+      v.released = new Date().toISOString();
+      fields[v.key].copy = v.copy;
+    }
+  write(file, history);
+}
+setInterval(publish, 15000);
+createServer(async (req, res) => {
+  res.setHeader("Cache-Control", "no-store");
+  res.setHeader(
+    "Content-Security-Policy",
+    "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'",
+  );
+  if (req.headers.host !== address) return res.writeHead(403).end();
+  const [role, key] = Buffer.from(
+    (req.headers.authorization || "").split(" ")[1] || "",
+    "base64",
+  )
+    .toString()
+    .split(":");
+  if (!Object.hasOwn(editors, role) || editors[role] !== key)
+    return res
+      .writeHead(401, { "WWW-Authenticate": 'Basic realm="Editorial"' })
+      .end();
+  const url = new URL(req.url, "http://" + address),
+    k = url.searchParams.get("key") || "modules.0.3";
+  if (!Object.hasOwn(fields, k)) return res.writeHead(404).end();
+  if (req.method === "POST") {
+    if (req.headers.origin !== "http://" + address)
+      return res.writeHead(403).end();
+    let body = "";
+    for await (const part of req) {
+      body += part;
+      if (body.length > 20000) return res.writeHead(413).end();
+    }
+    const post = new URLSearchParams(body),
+      act = post.get("act"),
+      v = history.find((x) => x.id === post.get("id") && x.key === k);
+    if (role === "writer" && act === "draft") {
+      const a = post.get("en")?.trim(),
+        b = post.get("ja")?.trim();
+      if (
+        !a ||
+        !b ||
+        a.split(/\s+/).length > 30 ||
+        /[<>|]/.test(a + b) ||
+        a.length + b.length > 1500
+      )
+        return res
+          .writeHead(422)
+          .end("Use both languages, plain text and up to 30 English words.");
+      history.push({
+        key: k,
+        id: randomUUID(),
+        copy: a + "|" + b,
+        by: role,
+        version: history.length + 1,
+        time: new Date().toISOString(),
+        state: "draft",
+        source: post.get("source") || "",
+      });
+    } else if (role === "writer" && act === "submit" && v?.state === "draft")
+      v.state = "review";
+    else if (
+      role === "reviewer" &&
+      v &&
+      ((act === "approve" && v.state === "review") ||
+        (act === "restore" && v.state === "published"))
+    ) {
+      const when = post.get("when")
+        ? Date.parse(post.get("when") + "Z")
+        : Date.now();
+      if (!Number.isFinite(when)) return res.writeHead(422).end();
+      let job = v;
+      if (act === "restore") {
+        job = {
+          ...v,
+          version: history.length + 1,
+          id: randomUUID(),
+          restoredFrom: v.version,
+        };
+        history.push(job);
+      }
+      Object.assign(job, {
+        state: "scheduled",
+        when,
+        reviewer: role,
+        reviewed: new Date().toISOString(),
+      });
+    } else if (
+      role === "reviewer" &&
+      ["review", "scheduled"].includes(v?.state) &&
+      act === "reject"
+    )
+      v.state = "rejected";
+    else return res.writeHead(403).end();
+    write(file, history);
+    publish();
+    return res.writeHead(303, { Location: "/?key=" + k }).end();
+  }
+  const field = fields[k],
+    [en, ja] = field.copy.split("|");
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.end(
+    `<!doctype html><meta name=viewport content="width=device-width, initial-scale=1"><title>RxLogix · Content editor</title><style>body{font:16px/1.55 system-ui;max-width:840px;margin:auto;padding:36px;color:#132745}h1{letter-spacing:-.05em}article,section{padding:24px;background:#f0f5fa;border-radius:14px;margin-block:24px}input,textarea,button,select{font:inherit;border:1px solid #abbccc;border-radius:9px;padding:9px;margin-block:6px;max-width:100%}textarea{width:95%;display:block}button{background:#153051;color:white;cursor:pointer}small{color:#ad4100}p{overflow-wrap:anywhere}</style><small>RXLOGIX / ${role.toUpperCase()}</small><h1>Content editor</h1><form><select name=key>${Object.entries(
+      fields,
+    )
+      .map(
+        ([key, f]) =>
+          '<option value="' +
+          key +
+          '" ' +
+          (key === k ? "selected" : "") +
+          ">" +
+          clean(f.title) +
+          "</option>",
+      )
+      .join(
+        "",
+      )}</select> <button>Load field</button></form><section><b>Published copy</b><p>${clean(en)}</p><p lang=ja>${clean(ja)}</p></section>${role === "writer" ? "<form method=post>English · up to 30 words<textarea rows=3 required name=en>" + clean(en) + "</textarea>Japanese<textarea rows=3 required name=ja>" + clean(ja) + "</textarea>Evidence or notes <input name=source required> <button name=act value=draft>Save draft</button></form>" : ""}<h2>Version history</h2>${history
+      .filter((x) => x.key === k)
+      .reverse()
+      .map(
+        (v) =>
+          "<article><small>Version " +
+          v.version +
+          " · " +
+          v.state +
+          " · " +
+          v.time +
+          "</small><p>" +
+          clean(v.copy).replace("|", "<br>") +
+          "</p><p>" +
+          clean(v.source) +
+          '</p><form method=post><input type=hidden name=id value="' +
+          v.id +
+          '">' +
+          (role === "writer" && v.state === "draft"
+            ? "<button name=act value=submit>Submit for review</button>"
+            : role === "reviewer" && ["review", "published"].includes(v.state)
+              ? "Schedule (UTC, optional) <input type=datetime-local name=when> <button name=act value=" +
+                (v.state === "review" ? "approve>Approve" : "restore>Restore") +
+                "</button>"
+              : "") +
+          (role === "reviewer" && ["scheduled", "review"].includes(v.state)
+            ? "<button name=act value=reject>Reject</button>"
+            : "") +
+          "</form></article>",
+      )
+      .join("")}`,
+  );
+}).listen(4180, "127.0.0.1", () =>
+  console.log("Local editorial desk at http://" + address),
+);
