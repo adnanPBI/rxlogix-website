@@ -316,7 +316,7 @@ export const resources = [
     3,
     6,
     "Editorial guide|編集ガイド",
-    "Start with one missing field. A request for a batch number is easier to answer than a request for more information. Link the reply to the original report and let a reviewer confirm the match.|不足項目を一つに絞ります。追加情報全般よりロット番号を具体的に聞くと回答が容易です。元の報告に回答を紐づけ、担当者が確認します。",
+    "Ask for one missing field, such as a batch number. Link the reply to the original report so the reviewer can confirm the match.|不足項目を一つに絞ります。追加情報全般よりロット番号を具体的に聞くと回答が容易です。元の報告に回答を紐づけ、担当者が確認します。",
   ],
   [
     "publications",

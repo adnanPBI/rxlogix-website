@@ -120,7 +120,9 @@ for (const j of [false, true]) {
       base +
       "/ja/" +
       slug +
-      '"><link rel="preload" href="/media/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><link rel="icon" href="/favicon.svg"><script type="application/ld+json">' +
+      '"><link rel="preload" href="/media/inter.woff2" as="font" type="font/woff2" crossorigin><link rel="stylesheet" href="/style.css"><link rel="icon" href="/favicon.svg">' +
+      (p==="" ? '<link rel="preload" as="image" href="/media/hero.webp" imagesrcset="/media/hero-768.webp 768w, /media/hero.webp 1536w" imagesizes="(max-width: 760px) 100vw, 64vw">' : "") +
+      '<script type="application/ld+json">' +
       JSON.stringify({
         "@context": "https://schema.org",
         "@type": "WebPage",

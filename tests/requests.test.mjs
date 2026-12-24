@@ -86,3 +86,16 @@ test("mocked Salesforce failure, alert, retry and deduplication", async () => {
   assert.equal(calls, 2);
   Date.now = current;
 });
+test("strict country, canonical request ID and changed-payload replay guard",async()=>{
+  const id=randomUUID();
+  for(const changes of [{country:"ZZ"},{id:"zzzzzzzz-"+"a".repeat(27)},{product:9},{id:null}]) {
+    assert.equal(parse({...sample,...changes},false),null);
+  }
+  let a=parse({...sample,id},false);
+  await store(a,false);
+  let duplicate=parse({...sample,id},false);
+  assert.equal(await store(duplicate,false),"test");
+  let mutated=parse({...sample,id,product:"4"},false);
+  await assert.rejects(()=>store(mutated,false),e=>e.code==="IDEMPOTENCY_CONFLICT");
+  assert.equal(status(a.reference).state,"test");
+});

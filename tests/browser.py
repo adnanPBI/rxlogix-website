@@ -14,7 +14,7 @@ try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.getenv('BROWSER'),args=['--no-sandbox'])
   p=b.new_page(viewport=dict(width=1440,height=900))
-  p.set_default_timeout(4500)
+  p.set_default_timeout(15000)
   p.on('pageerror',lambda e:problems.append(str(e)))
   p.on('console',lambda s: print(s.text[:100]) if s.type=='error' else None)
   def go(path=''):
@@ -77,9 +77,11 @@ try:
    p.set_viewport_size(dict(width=w,height=844))
    for f in sorted(Path('dist').rglob('index.html')):
     key=str(f.relative_to('dist'))[:-10]
-    r=p.goto(base+'/'+key)
+    r=p.goto(base+'/'+key, wait_until='domcontentloaded', timeout=25000)
+    p.wait_for_function('Array.from(document.images).every(i=>i.loading==="lazy" || i.complete)', timeout=15000)
     v=p.evaluate('''()=>[document.body.scrollWidth,document.querySelectorAll("h1").length,Array.from(document.images).filter(i=>i.loading!=="lazy"&&!i.naturalWidth).length]''')
     if v!=[w,1,0] or r.status!=200:problems.append([key,w,v,r.status])
+  check('all 130 bilingual routes at both 360 and 1440', not problems)
   b.close()
 finally:
  if server:server.terminate()

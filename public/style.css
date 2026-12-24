@@ -1337,3 +1337,72 @@ html:lang(ja) .hero h1 {
     padding: 0 14px;
   }
 }
+
+/* Task-first navigation and accessible contest review polish. */
+.quickStart { background: #f8fafc; border-bottom: 1px solid var(--line); padding: clamp(26px,3.3vw,50px) 0; }
+.quickLayout { display:grid; grid-template-columns:minmax(190px, 0.82fr) minmax(0, 2.3fr); align-items:center; gap:clamp(20px,3vw,48px); }
+.quickIntro h2 { font-size:clamp(23px,2vw,34px); line-height:1.15; margin:7px 0; letter-spacing:-.036em; }
+.quickIntro p { margin:0; font-size:15px; }
+.quickLinks { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.quickCard { min-width:0; display:flex; gap:12px; align-items:center; padding:15px; border:1px solid #d4dde6; border-radius:14px; background:white; min-height:82px; transition:border-color .18s,box-shadow .18s; }
+.quickCard:hover { border-color:var(--strong); box-shadow:0 8px 24px #22384b0e; }
+.quickCard span:nth-child(2) { min-width:0; flex:1; }
+.quickCard strong { display:block; font-size:clamp(14px,1.15vw,16px); line-height:1.25; }
+.quickCard small { display:block; color:var(--gray); font-size:12px; line-height:1.45; letter-spacing:0; text-transform:none; margin-top:4px; }
+.quickIcon { display:grid; place-items:center; background:#fff2e8; color:var(--strong); border-radius:11px; width:44px; height:44px; flex-shrink:0; }
+.quickCard > svg { width:16px; color:var(--strong); }
+.domainContext, .demoContext { padding:19px; border:1px solid var(--line); border-radius:16px; background:white; margin-block:12px 18px; }
+.domainContext p,.demoContext p { font-size:15px; margin:8px 0; }
+.demoContext strong { display:block; font-size:22px; margin:5px 0; }
+.demoContext .line { margin:3px 0 0; }
+.reviewTrail { padding:14px; background:#f7fafc; border:1px solid var(--line); border-radius:12px; margin:12px 0; }
+.reviewTrail div { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,1.4fr); border-bottom:1px solid var(--line); gap:8px; padding:8px 0; }
+.reviewTrail dt { color:var(--gray); font-size:13px; }
+.reviewTrail dd { margin:0; overflow-wrap:anywhere; font-size:14px; }
+.reviewTrail small { display:block; margin-top:10px; letter-spacing:0; text-transform:none; }
+.mediaNotice { padding:10px 16px; border-left:4px solid var(--strong); background:#fff1e8; color:#733000; font-size:15px; }
+.byline,.resultCount { font-size:14px; margin:12px 0 20px; }
+.btn { background:#c94700; } /* white text meets 4.5:1 at standard size */
+.btn:hover { background:#a73700; }
+.hero em { color:#b83f00; }
+.panel a,.drawer a,.drawer button { min-height:44px; }
+.slideNav > button { min-width:44px; min-height:44px; }
+@media(max-width:1020px) {
+ .quickLayout { grid-template-columns:1fr; gap:18px; }
+}
+@media(max-width:580px) {
+ .quickLinks { grid-template-columns:1fr; }
+ .quickCard { min-height:68px; padding:12px 14px; }
+ .quickIntro h2 { font-size:24px; }
+ .quickCard small { font-size:12px; }
+ .slideNav { gap:4px; }
+ .slideNav > button { width:44px; }
+}
+@media(max-width:360px) {
+ .tools > .mobile,.tools > a:first-child { min-width:44px; }
+ .bar { width:96%; gap:5px; }
+ .tools { gap:1px; }
+ .tools .btn { padding:0 7px; }
+ .tools .lang { gap:2px; }
+}
+.mockSample { padding:12px 16px 16px; }
+.mockBadge { display:inline-block; font-size:10px; font-weight:700; text-transform:uppercase; color:#8a390d; background:#fff0e4; padding:3px 7px; border-radius:5px; letter-spacing:.055em; margin-bottom:8px; }
+.mockStep { display:flex; gap:9px; align-items:center; border-bottom:1px solid #e8edf1; padding:7px 0; min-width:0; }
+.mockStep:last-child { border-bottom:0; }
+.mockDot { border-radius:50%; width:22px;height:22px; flex-shrink:0; background:#eef4f7; color:#315669; font-size:11px; font-weight:700; display:grid;place-items:center; }
+.mockDot.step1 { background:#fff0e4; color:#9d3d08; }
+.mockDot.step2 { background:#dfefe8; color:#216b4e; }
+.mockCopy { flex:1; min-width:0; }
+.mockCopy strong { display:block; font-size:12px; line-height:1.2; }
+.mockCopy small { display:block; color:#4a5c70; font-size:10px; letter-spacing:0; text-transform:none; line-height:1.4; margin-top:2px; overflow-wrap:anywhere; }
+.mockStep>svg { color:#4c687a; flex-shrink:0; }
+.art { height:260px; padding:22px 8% 0; }
+.art .mock { min-height:227px; }
+.productDemo { height:auto; min-height:0; padding:clamp(18px,4vw,48px); }
+.productDemo .mock { margin:0; }
+.productDemo .mockCopy small { font-size:12px; }
+.productDemo .mockCopy strong { font-size:14px; }
+@media(max-width:760px) {
+ .art { height:248px; padding:16px 7% 0; }
+ .productDemo { padding:22px; }
+}

@@ -15,3 +15,20 @@ test("count and localized links", () => {
       }
     }
 });
+test("every module and domain has a unique direct route, local parent, contextual demo and illustrative data label",()=>{
+ for(let lang of ["","ja/"]){
+  for(let [i,m] of modules.entries()){
+   const url="platform/"+m[0].toLowerCase().replaceAll(" ","-")+"/";
+   const html=fs.readFileSync("dist/"+lang+url+"index.html","utf8");
+   assert(html.includes('href="/'+lang+'request-a-demo/?product='+i+'"'),url);
+   assert(html.includes('href="/'+lang+'platform/"'),url);
+   assert(html.includes(lang?"画面例・サンプルデータ":"Illustrative interface · Sample data"),url);
+  }
+  for(let [i,d] of domains.entries()){
+   const url="solutions/"+d[0]+"/";
+   const html=fs.readFileSync("dist/"+lang+url+"index.html","utf8");
+   assert(html.includes('href="/'+lang+'request-a-demo/?product='+d[5]+'&amp;domain='+i+'"'),url);
+   assert(html.includes('href="/'+lang+'platform/'+modules[d[5]][0].toLowerCase().replaceAll(" ","-")+'/"'),url);
+  }
+ }
+});

@@ -1,5 +1,5 @@
 import { createServer } from "node:http";
-import { readFile } from "node:fs/promises";
+import { readFile, stat } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { flush } from "./lib/store.js";
 import { gzipSync } from "node:zlib";
@@ -21,11 +21,28 @@ const types = {
   ".mp3": "audio/mpeg",
   ".vtt": "text/vtt",
   ".xml": "application/xml",
+  ".txt": "text/plain; charset=utf-8",
 };
+const files = new Map();
+const maxCached = 16 * 1024 * 1024;
+let cachedBytes = 0;
+async function servedFile(file) {
+  const cached=files.get(file);
+  if(cached) return cached;
+  const data=await readFile(file);
+  const item={data, gzip:null};
+  if(data.length <= maxCached && cachedBytes+data.length<=maxCached) {
+    files.set(file,item); cachedBytes+=data.length;
+  }
+  return item;
+}
 createServer(async (req, res) => {
   res.setHeader("X-Content-Type-Options", "nosniff");
   res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
   res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Content-Security-Policy",
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; media-src 'self'; font-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+  res.setHeader("X-Robots-Tag", process.env.PUBLIC_INDEX === "yes" ? "all" : "noindex, nofollow");
   res.setHeader(
     "Permissions-Policy",
     "camera=(), microphone=(), geolocation=()",
@@ -36,7 +53,10 @@ createServer(async (req, res) => {
   } catch {
     return res.writeHead(400).end();
   }
-  if (p === "/healthz") return res.writeHead(200).end("OK");
+  if (p === "/healthz") {
+    try { await stat("dist/index.html"); return res.writeHead(200).end("OK"); }
+    catch { return res.writeHead(503).end("Build unavailable"); }
+  }
   if (p === "/api/request/" || p === "/api/request") {
     try {
       let raw = "";
@@ -55,7 +75,8 @@ createServer(async (req, res) => {
   let file = resolve("dist", "." + p + (extname(p) ? "" : "/index.html"));
   if (!file.startsWith(resolve("dist") + "/")) return res.writeHead(403).end();
   try {
-    let data = await readFile(file);
+    const item=await servedFile(file);
+    let data=item.data;
     res.setHeader(
       "Content-Type",
       types[extname(file)] || "text/plain; charset=utf-8",
@@ -67,13 +88,13 @@ createServer(async (req, res) => {
       p.startsWith("/media/") ? "public, max-age=3600" : "no-cache",
     );
     if (req.headers.range) {
-      let m = /^bytes=(\d+)-(\d*)$/.exec(req.headers.range);
-      if (!m || +m[1] >= data.length || (m[2] && +m[2] < +m[1]))
+      let m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.range);
+      if (!m || (!m[1] && !m[2]) || data.length===0 || (m[1] && +m[1] >= data.length) || (!m[1] && +m[2]<1) || (m[1] && m[2] && +m[2] < +m[1]))
         return res
           .writeHead(416, { "Content-Range": "bytes */" + data.length })
           .end();
-      let s = +m[1],
-        e = m[2] ? Math.min(+m[2], data.length - 1) : data.length - 1;
+      let s = m[1] ? +m[1] : Math.max(0, data.length - +m[2]),
+        e = m[1] && m[2] ? Math.min(+m[2], data.length - 1) : data.length - 1;
       res.statusCode = 206;
       res.setHeader(
         "Content-Range",
@@ -84,19 +105,22 @@ createServer(async (req, res) => {
       /gzip/.test(req.headers["accept-encoding"]) &&
       /\.(html|js|css|xml|svg)$/.test(file)
     ) {
-      data = gzipSync(data);
+      if(!item.gzip) {
+        const compressed=gzipSync(data);
+        if(files.has(file) && cachedBytes+compressed.length<=maxCached) {
+          item.gzip=compressed; cachedBytes+=compressed.length;
+        }
+        data=compressed;
+      } else data=item.gzip;
       res.setHeader("Content-Encoding", "gzip");
     }
     res.setHeader("Content-Length", data.length);
-    res.end(data);
+    res.end(req.method==="HEAD" ? undefined : data);
   } catch {
-    res
-      .writeHead(404, { "Content-Type": "text/html" })
-      .end(
-        await readFile(
-          "dist/" + (p.startsWith("/ja/") ? "ja/" : "") + "404.html",
-        ),
-      );
+    try {
+      const fallback=await readFile("dist/" + (p.startsWith("/ja/") ? "ja/" : "") + "404.html");
+      res.writeHead(404, {"Content-Type":"text/html; charset=utf-8"}).end(req.method==="HEAD"?undefined:fallback);
+    } catch { res.writeHead(503).end("Build unavailable"); }
   }
 }).listen(port, process.env.PORT ? "0.0.0.0" : "127.0.0.1", () =>
   console.log("RxLogix listening on " + port),

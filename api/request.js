@@ -1,3 +1,4 @@
+import regions from "../src/regions.json" with { type: "json" };
 import { modules, domains } from "../src/data.js";
 import { createHash } from "node:crypto";
 import { store, ready } from "../lib/store.js";
@@ -8,9 +9,10 @@ export function parse(data, live) {
     typeof s === "string" && s.trim() && s.length <= 120 && !/[<>\r\n]/.test(s);
   if (
     d.live !== live ||
-    !/^\w{8}-[a-f0-9-]{27}$/i.test(d.id) ||
-    !/^([0-9]|1[0-3])$/.test(d.product) ||
-    !/^[A-Z]{2}$/.test(d.country)
+    typeof d.id !== "string" ||
+    !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(d.id) ||
+    typeof d.product !== "string" || !/^([0-9]|1[0-3])$/.test(d.product) ||
+    !regions.includes(d.country)
   )
     return null;
   const reference =
@@ -81,7 +83,7 @@ export default async function request(req, res) {
   try {
     const result = await store(record, live);
     return send(200, { reference: record.reference, storage: result });
-  } catch {
-    return send(503, {});
+  } catch (e) {
+    return send(e?.code === "IDEMPOTENCY_CONFLICT" ? 409 : 503, {});
   }
 }
