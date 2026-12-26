@@ -1,3 +1,4 @@
+import {workflows} from "./workflows.js";
 import regions from "./regions.json";
 import { h, Fragment, hydrate, render } from "preact";
 import {
@@ -181,7 +182,7 @@ function track(event) {
 }
 function useFilter(k) {
   let [v, set] = state("");
-  effect(() => set(param(k)), []);
+  useLayoutEffect(() => set(param(k)), []);
   return [
     v,
     (x) => {
@@ -227,10 +228,10 @@ function Header() {
       title={ja ? "English" : "日本語"}
       href={(ja ? "" : "/ja") + "/" + (path ? path + "/" : "")}
       onClick={(e) => (e.currentTarget.search = location.search)}
-      aria-label={ja ? "English" : "日本語"}
+      aria-label={ja ? "EN · English" : "JA · 日本語"}
     >
       <I n="Globe" size={18} />
-      {ja ? "JA" : "EN"}
+      {ja ? "EN" : "JA"}
       <I n="ChevronDown" size={13} />
     </a>
   );
@@ -451,7 +452,7 @@ function Media({ kind, auto = false }) {
               e.target.dataset.began = "1";
             }
           }}
-          onEnded={() => track("film_complete")}
+          onEnded={e=>{if(!e.currentTarget.dataset.finished){track("film_complete");e.currentTarget.dataset.finished="1"}}}
         >
           {["en", "ja"].map((l, i) => (
             <track
@@ -631,13 +632,13 @@ function Equation() {
       <div class="wrap">
         {[
           ["Layers", "3", "Core Products|主要製品", "platform#core"],
-          ["Blocks", "14", "Connected Modules|連携モジュール", "platform"],
+          ["Blocks", "14", "Connected Modules|連携モジュール", "platform#modules"],
           ["Globe", "8", "Domains|領域", "solutions"],
           ["BrainCircuit", "1", "Intelligence Layer|AIレイヤー", "pvone-ai"],
         ].map(([ic, n, title, p], i) => (
           <>
             {i > 0 && <I n="X" size={22} />}
-            <a href={p.includes("#") ? url("platform") + "#core" : url(p)}>
+            <a href={p.includes("#") ? url("platform") + p.slice(p.indexOf("#")) : url(p)}>
               <I n={ic} size={45} />
               <span>
                 <b>{n}</b>
@@ -791,7 +792,7 @@ function Home() {
           {link("why-rxlogix")}
         </div>
         <EvidenceMetrics />
-        <List paths={["ownership-costs", "roi", "trust"]} />
+        <div class="proof">{[["ownership-costs","Compare costs|費用を比較","Model the cost of building or buying over three or five years.|3年または5年の総費用を比較します。","ChartColumn"],["roi","Estimate return|投資効果を試算","Use your own cost and benefit figures to see the expected return.|費用と利益から投資効果を計算します。","Activity"],["trust","Review security|安全性の確認","Explore hosting, validation and the questions to ask before deployment.|導入前にホスティングと検証を確認します。","ShieldCheck"]].map(([p,title,b,n])=><A p={p}><I n={n} size={34}/><h3>{t(title)}</h3><p>{t(b)}</p><span>{name(p)} <I/></span></A>)}</div>
       </div>
       <section class="tint">
         <div class="wrap pad">
@@ -859,29 +860,27 @@ function Domains({ full }) {
     </>
   );
 }
+function MapView(){
+ const [filter,set]=useFilter("lane")
+ const active=core.some(i=>String(i)===filter)?filter:""
+ return <section class="wrap pad"><div class="row lead"><h2>{t("How the platform connects|連携の仕組み")}</h2><button class="line" onClick={()=>set("")}>{t("Show all modules|すべて表示")}</button></div>
+ <div class="mapView"><A c="hub" p="pvone-ai"><I n="BrainCircuit" size={34}/> PVOne.AI <span>{t("Shared intelligence|共通AI")}</span><I/></A>
+ <div class="lanes">{core.map(i=><div class="lane"><button aria-expanded={!active||active==i} onClick={()=>set(active==i?"":String(i))}><I n={M[i][1]}/>{t(M[i][2])}<I n="ChevronDown"/></button>
+ {(!active||active==i)&&M.map((m,j)=>group(j)===group(i)&&<A p={prod(j)} icon="ArrowUpRight"/>)}</div>)}</div>
+ <A c="hub" p={prod(13)}><I n="Database" size={34}/> PV DataHub <span>{t("Shared data foundation|共通データ基盤")}</span><I/></A></div>
+ <details><summary>{t("Browse all 14 modules as a list|14製品を一覧表示")}</summary><List paths={M.map((_,i)=>prod(i))}/></details></section>
+}
 function Platform() {
-  let [f, set] = useFilter("group"),
-    arch = path !== "platform";
+  const [f,set]=useFilter("group");
+  if(path!=="platform")return <MapView/>;
   return (
     <>
-      {!arch && <Core />}
+      <Core />
       <div class="wrap pad" id="modules">
         <div class="row lead">
-          <h2>
-            {t(
-              arch
-                ? "How the platform connects|連携の仕組み"
-                : "All 14 modules|14のモジュール",
-            )}
-          </h2>
-          {arch ? link("platform") : link(finderPath)}
+          <h2>{t("All 14 modules|14のモジュール")}</h2>
+          {link(finderPath)}
         </div>
-        {arch && (
-          <A p="pvone-ai" c="layer">
-            <I n="BrainCircuit" /> PVOne.AI ·{" "}
-            {t("Intelligence across workflows|業務横断のAI")}
-          </A>
-        )}
         <div class="tabs">
           {["All|すべて", ...groups].map((g, j) => (
             <button
@@ -906,12 +905,6 @@ function Platform() {
               ),
           )}
         </div>
-        {arch && (
-          <A p={prod(13)} c="layer">
-            <I n="Database" /> PV DataHub ·{" "}
-            {t("Shared data foundation|共通データ基盤")}
-          </A>
-        )}
       </div>
     </>
   );
@@ -927,6 +920,17 @@ function Workflow({ lines }) {
       ))}
     </div>
   );
+}
+function CaseView({i}){
+ const [step,pick]=state(0),m=M[i]
+ const labels=i===4?["Cohort|対象","Periodic|定期","Ad hoc|随時"]:i===13?["Sources|情報源","Align|統合","Use|利用"]:["Input|入力","Review|確認","Outcome|結果"]
+ return <div class="caseView"><div class="row"><strong><I n={m[1]}/> {m[0]}</strong><small>{t("Sample|例")}</small></div>
+ <div class="segments">{labels.map((s,j)=><button aria-pressed={step===j} onClick={()=>pick(j)}>{t(s)}</button>)}</div>
+ <div aria-live="polite"><small>0{step+1} / 03</small><h3>{t(m[4+step])}</h3>
+ {i===3&&step===1&&<label>{t("Batch number|ロット番号")}<input readOnly value="B12"/></label>}
+
+ {i===13&&step===2&&<List paths={[prod(4),prod(9)]}/>}</div>
+ <button class="line" onClick={()=>pick((step+1)%3)}>{t(step===2?"Start again|最初から":"Next step|次へ")}<I/></button></div>
 }
 function Detail() {
   let m = idx >= 0 ? M[idx] : D[dx],
@@ -951,7 +955,7 @@ function Detail() {
           {demo()}
         </div>
         <div class="productDemo">
-          <Preview i={i} />
+          <CaseView i={i} />
           <small>
             {t("Illustrative interface · Sample data|画面例・サンプルデータ")}
           </small>
@@ -960,16 +964,16 @@ function Detail() {
       <div class="tint">
         <div class="wrap pad split">
           <div>
-            {kicker("Example workflow|業務例")}
+            {kicker(dx>=0?"Example workflow|業務例":"Capabilities|主な機能")}
             <h2>{t(idx >= 0 ? m[2] : m[3])}</h2>
             <p>
               {t(
                 idx >= 0
-                  ? "Follow a sample from the initial question to the reviewer’s next step.|最初の質問から担当者の次の行動までを追います。"
+                  ? "Compare this measure before and after rollout, using the same reporting period and workload.|同一期間と業務量で導入前後を比較します。"
                   : m[4],
               )}
             </p>
-            {idx === 11 && (
+            {idx===13&&<div class="flowDiagram"><div><span>{t("Case database|症例DB")}</span><span>{t("Partner feed|提携先データ")}</span></div><I n="ChevronDown"/><strong>PV DataHub · {t("Shared|共通")}</strong><I n="ChevronDown"/><div><A p={prod(4)}/><A p={prod(9)}/></div></div>}{idx>=0&&<strong class="metric"><I n="Activity"/> {t(workflows[i][3])}</strong>}{idx === 11 && (
               <div class="compare">
                 <small>{t("Synthetic adult safety reports · same population|架空の成人安全性報告・同一集団")}</small><br />Q1 <meter value="12" max="20" />
                 12
@@ -982,8 +986,8 @@ function Detail() {
               link(article(R[1]), "Watch signal review|シグナル評価を見る")}
           </div>
           <div>
-            {dx>=0 && <div class="domainContext"><small>{t("Domain scenario · fictional|領域の架空事例")}</small><p>{t(m[4])}</p><strong>{t("Proposed starting product|推奨製品")} · {M[i][0]}</strong></div>}
-            <Workflow lines={M[i].slice(4, 7)} />
+            {dx>=0 && <div class="domainContext"><small>{t("Domain scenario · fictional|領域の架空事例")}</small><br/><strong>{t("Proposed starting product|推奨製品")} · {M[i][0]}</strong></div>}
+            <Workflow lines={dx>=0?M[i].slice(4,7):workflows[i].slice(0,3)} />
           </div>
         </div>
       </div>
@@ -1015,7 +1019,7 @@ function Detail() {
               "Explore sample suggestions and reviewer controls. Specific module support depends on your configuration.|提案と確認手順の例をご覧ください。対応機能は構成により異なります。",
             )}
           </p>
-          {link("pvone-ai/governance")}
+          <A c="line" href={url("pvone-ai/governance")+"?workflow="+Math.min(group(i),2)} icon={arrow}>{name("pvone-ai/governance")}</A>
         </details>
         {idx >= 0 && <ModulePager />}
       </div>
@@ -1048,6 +1052,7 @@ function AI() {
     [edit, change] = state(false),
     [note, update] = state(""),
     m = agents[a];
+ useLayoutEffect(()=>{if(path&&/^[012]$/.test(param("workflow")))set(+param("workflow"))},[]);
   return (
     <section class="wrap pad split" id="review">
       <div>
@@ -1064,7 +1069,7 @@ function AI() {
               <button
                 aria-pressed={a === i}
                 onClick={() => {
-                  set(i);
+                  set(i);query("workflow",String(i));
                   save("");
                   update("");
                   change(false);
@@ -1075,7 +1080,9 @@ function AI() {
             ))}
           </div>
         )}
-        {path
+        {path==="pvone-ai/agents"&&<div class="agent"><strong>{t(["Case follow-up assistant|症例追跡支援","Reporting assistant|報告支援","Duplicate review assistant|重複確認支援"][a])}</strong><p>{t("Illustrative agent · Human approval required|エージェント例・人の承認が必要")}</p><Workflow lines={m.slice(1)}/></div>}
+ {path==="pvone-ai/governance"&&<p>{t("Compare the original suggestion with your final decision. This exercise uses fictional data and resets when you leave.|提案と判断を比較します。架空のデータを使用し、ページを離れるとリセットされます。")}</p>}
+ {path
           ? link(prod(core[a]))
           : link("pvone-ai", "Explore PVOne.AI|PVOne.AIを見る")}
       </div>
@@ -1095,7 +1102,7 @@ function AI() {
         </div>
         {result ? (
           <div role="status">
-            <p>{t("Decision|判断")} · {result}</p>
+            <p>{t("Decision|判断")} · {result}</p><p>{t(m[3])} · {t(result===t(m[2])?"Approved as suggested|提案を承認":result===t("Declined|却下")?"Declined|却下":"Corrected by reviewer|担当者が修正")}</p>
             {path==="pvone-ai/governance" && <dl class="reviewTrail">
               <div><dt>{t("Model version|モデル版")}</dt><dd>Demo v1.0</dd></div>
               <div><dt>{t("Original input|元の入力")}</dt><dd>{t(m[1])}</dd></div>
@@ -1155,7 +1162,7 @@ function Articles({ items }) {
   return (
     <div class="grid">
       {items.map((r) => (
-        <A c="tile article" p={article(r)}>
+        <A c="tile article" p={article(r)}><div class="cover" aria-hidden="true"><img loading="lazy" alt="" src={"/media/"+(["webinars","insights","events"].includes(r[0])?"network-768":r[0]==="case-studies"||r[0]==="podcasts"?"people-768":"hero-768")+".webp"}/><I n={({events:"Globe",webinars:"Play",podcasts:"Activity",news:"BookOpen",publications:"Download"})[r[0]]||"Files"} size={24}/></div>
           <small>
             {name(r[0])} · {r[3]}
           </small>
@@ -1256,6 +1263,7 @@ function Article() {
           {r[3]} · {name(r[0])}
         </small>
         <p>{t(r[7])}</p>
+
         {r[0]==="insights" && <p class="byline">{t("Illustrative editorial note · RxLogix website concept team|編集例・ウェブサイト提案チーム")}</p>}
         {r[0]==="publications" && <p class="byline">{t("Plain text file · UTF-8 · less than 1 KB|テキスト・UTF-8・1 KB未満")}</p>}
         {r[8] &&
@@ -1274,7 +1282,7 @@ function Article() {
             <I n="Download" />
           </a>
         )}
-        <List paths={[prod(r[4]), dom(r[5]), r[0]]} />
+        <List paths={[prod(r[4]), dom(r[5]), r[0],article(R.find(x=>x!==r&&(x[4]===r[4]||x[5]===r[5]))||R[r===R[1]?0:1])]}/>
       </div>
       {r[1] === "signal-detection" ? (
         <Media kind="signal" />
@@ -1839,14 +1847,16 @@ const jobs = [
   ["Technical Project Manager", "Delivery", "technical-project-manager"],
 ];
 function Other() {
-  const area = useFilter("area"),
+  const updateFilter=useFilter("module"),city=useFilter("city"),area = useFilter("area"),
     [consent, set] = state("");
   effect(() => set(localStorage.rxConsent || "no"), []);
+  const updates = [R[7],R[2]].sort((a,b)=>b[3].localeCompare(a[3]));
   let entry = info[path],
     arr = path === "locations" ? locations : jobs,
     options = Array.from(
       new Set(arr.map((x) => x[path === "locations" ? 0 : 1])),
     ).map((x) => [x, x]);
+  const matches = arr.filter(x=>(!area[0]||x[path==="locations"?0:1]===area[0])&&(path!=="careers"||!city[0]||city[0]==="Noida"));
   return (
     <section class="wrap pad">
       <div class="reading">
@@ -1931,8 +1941,9 @@ function Other() {
         )}
         {path === "404" && <List paths={["", "site-search", "contact"]} />}
         {path === "company" && <List paths={company.slice(1)} />}
-        {path === "innovation" && <Articles items={[R[7], R[2]]} />}
-        {path === "trust" && <List paths={["privacy", "contact"]} />}
+        {path === "innovation" && <><Filter label="Product|製品" pair={updateFilter} items={productOptions.filter(([i])=>[4,9,11].includes(i))}/>
+          <Articles items={updates.filter(r=>!updateFilter[0]||r[4]==updateFilter[0]||r===R[7]&&updateFilter[0]==="9")}/></>}
+        {path==="trust"&&<><div class="verify">{[["Hosting & access|ホスティングとアクセス","Confirm data regions, retention, access roles and recovery targets with the hosting team.|データ所在地、保持期間、権限と復旧目標を確認します。"],["Integration & migration|統合と移行","Ask for the interface inventory and checks that reconcile imported cases with source totals.|移行前後の症例数の照合方法を確認します。"],["Validation evidence|検証の根拠","Request the current validation package, release scope, change history and dated security evidence.|最新の検証資料、対象範囲、変更履歴と日付付きの証拠を依頼します。"]].map(([a,b])=><details><summary>{t(a)}</summary><p>{t(b)}</p></details>)}</div><List paths={["privacy","contact","regulatory-adoption"]}/></>}
         {value.includes(path) && (
           <List paths={value.filter((x) => x !== path).concat("webinars")} />
         )}
@@ -1955,11 +1966,13 @@ function Other() {
               label={
                 path === "locations"
                   ? "Country|国"
-                  : "Team · Noida, India|チーム・インド"
+                  : "Team|チーム"
               }
               items={options}
               pair={area}
             />
+            {path==="careers"&&<Filter label="Location|勤務地" pair={city} items={[[ "Noida","Noida, India|ノイダ・インド" ]]}/>}
+            <button onClick={()=>{area[1]("");city[1]("")}}>{t("Reset|リセット")}</button>
             {external(
               path === "locations" ? "contact-us" : "careers",
               path === "locations"
@@ -1968,13 +1981,11 @@ function Other() {
             )}
           </div>
           <div class="grid">
-            {arr
-              .filter(
-                (x) => !area[0] || x[path === "locations" ? 0 : 1] === area[0],
-              )
+            {!matches.length&&<p role="status">{t("No matches. Reset the filters to see all listings.|該当なし。リセットして一覧を表示します。")}</p>}
+            {matches
               .map(([x, y, z]) => (
                 <div class="tile">
-                  <small>{path === "locations" ? x : y}</small>
+                  <small>{path === "locations" ? x : y + t(" · Noida, India| · ノイダ・インド")}</small>
                   <h3>{path === "locations" ? y : x}</h3>
                   {path === "locations" ? (
                     <p>{z}</p>

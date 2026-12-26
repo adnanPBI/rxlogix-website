@@ -1,0 +1,86 @@
+export const workflows = [
+  [
+    "Capture the initial report|初報を収集",
+    "Request missing details|不足情報を照会",
+    "Verify the updated record|更新内容を確認",
+    "Time from receipt to reviewed case|受付から症例確認までの時間",
+  ],
+  [
+    "Screen incoming reports|受信報告の確認",
+    "Set priority by urgency|緊急度の設定",
+    "Assign a reviewer|担当者の割当",
+    "Time to first assignment|初回割当までの時間",
+  ],
+  [
+    "Identify the sender|送信元を確認",
+    "Route safety messages|安全性情報を転送",
+    "Track acknowledgements|受領確認を追跡",
+    "Messages awaiting acknowledgement|受領確認待ち件数",
+  ],
+  [
+    "Select missing fields|不足項目を選択",
+    "Collect a response|回答を収集",
+    "Match replies to cases|症例に紐づけ",
+    "Follow-up completion rate|追跡完了率",
+  ],
+  [
+    "Select a reporting period|報告期間を選択",
+    "Summarize case groups|症例群を集計",
+    "Run a focused query|個別検索",
+    "Review hours per approved report|承認報告書あたりの確認時間",
+  ],
+  [
+    "Track workload|業務量を把握",
+    "Check deadlines|期限を確認",
+    "Reassign open work|未完了業務の再割当",
+    "Tasks past their due date|期限超過件数",
+  ],
+  [
+    "Log a finding|指摘を登録",
+    "Assign corrective action|是正対応を割当",
+    "Document closure|完了を記録",
+    "Time to close a finding|指摘解決までの日数",
+  ],
+  [
+    "Select approved tables|承認済み表を選択",
+    "Assemble report sections|報告書を編集",
+    "Export the final document|最終版を出力",
+    "Revisions per published report|発行までの改訂回数",
+  ],
+  [
+    "Identify partner roles|提携先の役割を確認",
+    "Set reporting deadlines|報告期限の設定",
+    "Log partner responses|回答の記録",
+    "Obligations met on time|期限内履行率",
+  ],
+  [
+    "Inspect supporting cases|根拠症例を確認",
+    "Check for duplicates|重複を確認",
+    "Record the assessment|評価を記録",
+    "Time from alert to assessment|検出から評価までの時間",
+  ],
+  [
+    "Identify a risk|リスクを特定",
+    "Assign a mitigation|対策を割当",
+    "Check subsequent reports|対策後の報告を確認",
+    "Actions awaiting follow-up|追跡待ちの対策数",
+  ],
+  [
+    "Define a population|母集団を定義",
+    "Compare time windows|期間別比較",
+    "Review changes|変化を評価",
+    "Time to answer a scientific query|科学的照会への回答時間",
+  ],
+  [
+    "Review a trial event|治験事象を確認",
+    "Identify the study arm|試験群を特定",
+    "Document open questions|未解決項目を記録",
+    "Trial events awaiting review|確認待ちの治験事象数",
+  ],
+  [
+    "Connect safety data sources|情報源を接続",
+    "Align case records|症例記録を統合",
+    "Supply reports and analyses|報告と分析に利用",
+    "Records requiring reconciliation|照合が必要な記録数",
+  ],
+];

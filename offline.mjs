@@ -24,6 +24,7 @@ options.vnode=v=>{
  if(old)old(v)
  if(typeof v.type!=='string')return
  const o=v.props
+ if (o.srcSet) delete o.srcSet
  for(const k of ['src','poster','href'])if(typeof o[k]==='string'&&o[k].startsWith('/')){
  let s=o[k]
  if(s.startsWith('/icons.svg#'))o[k]=s.slice(10)
