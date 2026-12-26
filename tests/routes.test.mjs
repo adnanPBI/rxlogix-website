@@ -49,3 +49,17 @@ test("finder is reachable from each language and module navigation wraps", () =>
     });
   }
 });
+test("localized titles and descriptions are unique and JSON-LD matches the HTML",()=>{
+  const titles=new Set(), descriptions=new Set();
+  for(const p in pages) for(const prefix of ["","ja/"]){
+    const html=fs.readFileSync("dist/"+prefix+(p?p+"/":"")+"index.html","utf8");
+    const title=html.match(/<title>(.*?)<\/title>/)[1];
+    const desc=html.match(/name="description" content="([^"]*)"/)[1]
+      .replaceAll("&lt;","<").replaceAll("&gt;",">").replaceAll("&quot;",'"').replaceAll("&#39;","'").replaceAll("&amp;","&");
+    const data=JSON.parse(html.match(/application\/ld\+json">(.*?)<\/script>/)[1]);
+    assert.equal(data.description,desc,p);
+    assert.equal(data.inLanguage,prefix?"ja":"en");
+    assert(!titles.has(title) && !descriptions.has(desc),p);
+    titles.add(title);descriptions.add(desc);
+  }
+});

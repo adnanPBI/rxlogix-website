@@ -128,10 +128,10 @@ for (const j of [false, true]) {
         "@context": "https://schema.org",
         "@type": "WebPage",
         name: title,
-        description: desc.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&"),
+        description: desc.replaceAll("&lt;", "<").replaceAll("&gt;", ">").replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&"),
         url: base + "/" + dir,
         inLanguage: j ? "ja" : "en",
-      }) +
+      }).replaceAll("<", "\\u003c") +
       '</script></head><body data-path="' +
       p +
       '"><div id="app">' +
