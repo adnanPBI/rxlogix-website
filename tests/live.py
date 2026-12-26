@@ -2,7 +2,7 @@
 import requests,uuid,concurrent.futures,json,os
 from pathlib import Path
 host=os.environ['BASE'].rstrip('/')
-paths=['/','/ja/','/healthz','/platform/pv-reports/','/platform/pv-signal/','/ja/solutions/human-health/','/webinars/signal-detection/','/request-a-demo/','/site-search/','/media/hero.webp','/media/brand.mp4','/client.js','/style.css','/icons.svg','/ja/not-a-real-page/']
+paths=['/','/ja/','/healthz','/platform/module-finder/','/ja/platform/module-finder/','/platform/pv-reports/','/platform/pv-signal/','/ja/solutions/human-health/','/webinars/signal-detection/','/request-a-demo/','/site-search/','/media/hero.webp','/media/brand.mp4','/client.js','/style.css','/icons.svg','/ja/not-a-real-page/']
 def test(p):
  try:
   r=requests.get(host+p,timeout=45)

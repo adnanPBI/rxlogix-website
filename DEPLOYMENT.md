@@ -40,3 +40,23 @@ The contest release remains test-only. Task shortcuts, responsive derivatives, s
 The local claims register at `src/claims.json` is deliberately empty. `src/claims.js` admits only complete, current, approved records with a reviewer distinct from the author and an approved public evidence URL. Unit tests exercise synthetic approved, unsupported, expired and self-reviewed records; the test fixture never enters published content. The corporate claims review process, real rights and ongoing expiry/release automation still require the owner. No fabricated savings, endorsements or customer logos are shown.
 
 Run `npm run build && npm test`, then `BROWSER=/path/to/chromium python tests/browser.py` and `BROWSER=/path/to/chromium python tests/recovery_browser.py`. The latter simulates a lost POST response, reload and exact retry with one stored test receipt, and verifies direct task links, resource filters across category navigation, localized controls, 44px mobile links, and privacy choices. No live leads are sent. The free Render service may sleep, so mobile runtime measurements on a running instance must not be reported as the full cold-start experience.
+
+## Finding modules
+
+Open /platform/module-finder/ or /ja/platform/module-finder/. The eight task
+choices filter all 14 modules. The needs parameter accepts a comma-separated
+list, for example ?needs=signals,data. Matches are deduplicated and each
+demo link sets the product explicitly. These are navigation suggestions,
+not approved clinical recommendations. Edit the bilingual needs list in
+src/app.jsx when the product catalogue changes.
+
+Use / or Control/Command + K outside an input to open search. Arrow keys move
+through the results, Enter follows a match and Escape returns to the page.
+Hero slides support horizontal swipes and arrow keys on their controls.
+The site keeps manual slide changes and preserves the existing light theme,
+local media, bilingual paths and test-only request policy.
+
+With the site running, set BASE to its origin and BROWSER to a Chromium
+executable. Run python tests/discovery.py with Python Playwright installed.
+It checks selection, locale changes, contextual demo links, keyboard navigation,
+touch events and inline validation without submitting a form.

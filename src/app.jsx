@@ -40,7 +40,7 @@ const I = ({ n = arrow, size = 20 }) => (
 );
 function A({ p = "", children, c = "", icon, ...props }) {
   return (
-    <a class={c} href={url(p)} {...props}>
+    <a class={c} aria-current={p===path && !props.href ? "page" : undefined} href={url(p)} {...props}>
       {children || name(p)}
       {icon && <I n={icon} />}
     </a>
@@ -96,8 +96,68 @@ const company = [
   "careers",
   "contact",
 ];
+const finderPath = "platform/module-finder";
+const needs = [
+  ["intake", "Collect missing case details|症例の不足情報を集める", [0, 3]],
+  ["urgent", "Prioritize urgent reports|緊急報告を優先する", [1, 5]],
+  ["deadlines", "Meet reporting deadlines|報告期限を守る", [4, 7]],
+  ["signals", "Investigate safety signals|安全性シグナルを調査する", [9, 11]],
+  ["partners", "Manage partner obligations|提携先との契約を管理する", [8, 2]],
+  ["data", "Connect scattered data|分散したデータを統合する", [13, 11]],
+  ["quality", "Resolve quality complaints|品質苦情に対応する", [6, 0]],
+  ["trials", "Monitor clinical trial risks|治験のリスクを監視する", [12, 10]],
+];
+function Finder() {
+  const [filter, set] = useFilter("needs");
+  const selected = needs.filter(([key]) => filter.split(",").includes(key));
+  const matches = [...new Set(selected.flatMap(n => n[2]))];
+  const toggle = key => {
+    const keys = new Set(selected.map(n => n[0]));
+    if (!keys.delete(key)) keys.add(key);
+    set([...keys].join(","));
+  };
+  return <div class="wrap finder pad">
+    <div>
+      <h2>{t("What needs attention?|どの業務を改善したいですか？")}</h2>
+      <p>{t("Choose one or more tasks to see relevant modules.|業務を選択すると関連モジュールが表示されます。複数選択できます。")}</p>
+      <div class="needChoices">
+        {needs.map(([key,label,ids]) => <button key={key} aria-pressed={selected.some(n=>n[0]===key)} onClick={()=>toggle(key)}>
+          <I n={M[ids[0]][1]} /><span>{t(label)}</span>
+          <span aria-hidden="true">{selected.some(n=>n[0]===key) ? "✓" : "+"}</span>
+        </button>)}
+      </div>
+      <button class="line" disabled={!selected.length} onClick={()=>set("")}>{t("Clear selections|選択を解除")}</button>
+    </div>
+    <section class="matches">
+      <h2 aria-live="polite" aria-atomic="true">{matches.length
+        ? (ja ? "候補のモジュール：" + matches.length + "件" : matches.length + " matching modules")
+        : t("Suggested modules|おすすめのモジュール")}</h2>
+      {!matches.length && <p>{t("For example, choose reporting deadlines to explore PV Reports and PV Publisher.|例えば「報告期限を守る」を選ぶと、PV ReportsとPV Publisherが表示されます。")}</p>}
+      {matches.map(i => <article key={i}>
+        <A p={prod(i)} icon="ArrowUpRight"><strong>{M[i][0]}</strong></A>
+        <p>{t(M[i][3])}</p>
+        <A p="request-a-demo" c="line" href={url("request-a-demo")+"?product="+i}>
+          {t("Request a demo|デモを依頼")} · {M[i][0]}</A>
+      </article>)}
+      {link("platform","Browse all 14 modules|全14モジュールを見る")}
+    </section>
+  </div>;
+}
+function ModulePager() {
+  const direction = delta => {
+    const target = (idx + M.length + delta) % M.length;
+    return <A p={prod(target)}>
+      <small>{delta<0 ? t("← Previous module|← 前のモジュール") : t("Next module →|次のモジュール →")}</small>
+      <strong>{M[target][0]}</strong>
+    </A>;
+  };
+  return <div class="pager" role="navigation" aria-label={t("Explore modules|モジュール一覧")}>
+    {direction(-1)}{direction(1)}
+  </div>;
+}
+
 const menus = {
-  platform: ["platform", "platform/architecture", ...value],
+  platform: ["platform", finderPath, "platform/architecture", ...value],
   solutions: ["solutions", ...D.map((_, i) => dom(i))],
   "pvone-ai": ["pvone-ai", "pvone-ai/agents", "pvone-ai/governance"],
   interact: ["interact", ...Object.keys(cats)],
@@ -233,7 +293,7 @@ function Header() {
           ))}
         </nav>
         <div class="tools">
-          <A p="site-search" aria-label={name("site-search")}>
+          <A p="site-search" aria-label={name("site-search")} title={name("site-search")+" (Ctrl / ⌘ + K)"} aria-keyshortcuts="Control+k Meta+k /">
             <I n="Search" size={21} />
           </A>
           {language}
@@ -264,13 +324,67 @@ function Header() {
     </header>
   );
 }
+function ReadingTools() {
+  const meter=ref(), top=ref(), dialog=ref();
+  const [active, setActive]=state(false);
+  useLayoutEffect(()=>{
+    const update=()=>{
+      const length=document.documentElement.scrollHeight-innerHeight;
+      meter.current.value=length>0 ? scrollY/length : 0;
+      top.current.hidden=scrollY<600;
+    };
+    const shortcuts=e=>{
+      if (e.defaultPrevented || e.isComposing || e.altKey || e.target.closest("input,textarea,select,[contenteditable]") || document.querySelector("dialog[open]")) return;
+      if ((e.key==="/" && !e.ctrlKey && !e.metaKey) || ((e.ctrlKey || e.metaKey) && e.key.toLowerCase()==="k")) {
+        e.preventDefault();
+        if(path==="site-search") document.querySelector('main input[type="search"]').focus();
+        else { dialog.current.showModal(); setActive(true); }
+      }
+    };
+    const observer=new ResizeObserver(update);
+    observer.observe(document.body);
+    addEventListener("scroll",update,{passive:true});
+    document.addEventListener("keydown",shortcuts);
+    update();
+    return ()=>{
+      observer.disconnect();
+      removeEventListener("scroll",update);
+      document.removeEventListener("keydown",shortcuts);
+    };
+  },[]);
+  function closeSearch() {
+    setActive(false);
+    dialog.current.close();
+  }
+  return <>
+    <progress aria-hidden="true" class="readingProgress" ref={meter} value="0" max="1"/>
+    <button ref={top} hidden class="goTop" aria-label={t("Back to top|ページ上部へ")} onClick={()=>{
+      document.querySelector("header .logo").focus({preventScroll:true});
+      scrollTo({top:0,behavior:matchMedia("(prefers-reduced-motion: reduce)").matches?"instant":"smooth"});
+    }}>↑</button>
+    <dialog class="quickSearch" ref={dialog} aria-label={name("site-search")} onKeyDown={e=>{
+        if(e.key==="Escape" && !e.isComposing) {
+          e.preventDefault();
+          closeSearch();
+        }
+      }}
+      onClose={e=>{
+        // A queued close event can arrive after the next shortcut.
+        if(!e.currentTarget.open) setActive(false);
+      }}>
+      <div class="row"><strong>{name("site-search")}</strong><button aria-label={t("Close|閉じる")} onClick={closeSearch}><I n="X"/></button></div>
+      {active && <Search compact/>}
+    </dialog>
+  </>;
+}
+
 function Footer() {
   return (
     <>
       {!["request-a-demo", "confirmation", "safety-reporting", "404"].includes(
         path,
       ) && (
-        <div class="strip">
+        <div class="strip" role="region" aria-label={name("request-a-demo")}>
           <div class="wrap row">
             <h2>{t("See RxLogix in action.|RxLogixを実際に体験。")}</h2>
             {demo()}
@@ -361,7 +475,16 @@ function Media({ kind, auto = false }) {
 function Hero() {
   const [slide, set] = state(0),
     modal = ref(),
-    [film, show] = state(false);
+    [film, show] = state(false),
+    touch = ref(null);
+  function swipe(e) {
+    const start=touch.current, end=e.changedTouches[0];
+    touch.current=null;
+    if(!start || !end || e.touches.length) return;
+    const dx=end.clientX-start.clientX, dy=end.clientY-start.clientY;
+    if(Math.abs(dx)>55 && Math.abs(dx)>Math.abs(dy)*1.6)
+      set((slide+(dx<0?1:-1)+slides.length)%slides.length);
+  }
   const slides = [
     [
       "hero",
@@ -420,7 +543,14 @@ function Hero() {
   let s = slides[slide];
   return (
     <>
-      <section class={"hero slide" + slide}>
+      <section class={"hero slide" + slide}
+        onTouchStart={e=>{touch.current=e.touches.length===1 && !e.target.closest("a,button") ? e.touches[0] : null}}
+        onTouchEnd={swipe} onTouchCancel={()=>{touch.current=null}}
+        onKeyDown={e=>{
+          if(!e.target.closest(".slideNav") || !["ArrowLeft","ArrowRight"].includes(e.key)) return;
+          e.preventDefault();
+          set((slide+(e.key==="ArrowRight"?1:-1)+slides.length)%slides.length);
+        }}>
         <img
           class="scene"
           key={slide}
@@ -596,7 +726,7 @@ function QuickStart() {
     <div class="wrap quickLayout">
       <div class="quickIntro"><small>{t("Start here|ここから")}</small>
         <h2>{t("What do you need to do?|どの業務を行いますか？")}</h2>
-        <p>{t("Go directly to the right workflow.|目的の業務に直接移動します。")}</p>
+        {link(finderPath)}
       </div>
       <div class="quickLinks">
         {tasks.map(([icon,title,description,p]) => <A p={p} c="quickCard" icon="ArrowUpRight">
@@ -744,7 +874,7 @@ function Platform() {
                 : "All 14 modules|14のモジュール",
             )}
           </h2>
-          {arch && link("platform")}
+          {arch ? link("platform") : link(finderPath)}
         </div>
         {arch && (
           <A p="pvone-ai" c="layer">
@@ -887,6 +1017,7 @@ function Detail() {
           </p>
           {link("pvone-ai/governance")}
         </details>
+        {idx >= 0 && <ModulePager />}
       </div>
     </>
   );
@@ -1179,8 +1310,26 @@ function dist(a, b) {
   }
   return row[b.length];
 }
-function Search() {
-  let [q, set] = useFilter("q"),
+function Search({ compact = false }) {
+  const [q, update] = state("");
+  effect(()=>{ if(!compact) update(param("q")); },[]);
+  function set(value) {
+    update(value);
+    if (!compact) query("q",value);
+  }
+  function navigate(e) {
+    if (e.isComposing || e.altKey || e.metaKey || e.ctrlKey) return;
+    const links=[...e.currentTarget.querySelectorAll(".list a")];
+    if (e.key==="Enter" && e.target===u.current && x && rank.length) {
+      e.preventDefault();links[0]?.click();
+    }
+    if (e.key==="ArrowDown" || e.key==="ArrowUp") {
+      e.preventDefault();
+      const index=links.indexOf(e.target)+(e.key==="ArrowDown"?1:-1);
+      (links[Math.min(index,links.length-1)] || u.current).focus();
+    }
+  }
+  let
     x = q.toLowerCase().trim(),
     u = ref();
   effect(() => u.current.focus(), []);
@@ -1207,7 +1356,7 @@ function Search() {
     .filter((a) => a[1] < 5)
     .sort((a, b) => a[1] - b[1]);
   return (
-    <div class="wrap pad">
+    <div class={compact ? "searchBody" : "wrap pad"} onKeyDown={navigate}>
       <input
         type="search"
         ref={u}
@@ -1233,8 +1382,8 @@ function Search() {
       <List
         paths={
           x && rank.length
-            ? rank.map((a) => a[0])
-            : ["platform", "solutions", "webinars", "contact"]
+            ? rank.slice(0,compact ? 6 : rank.length).map((a) => a[0])
+            : [finderPath, "platform", "solutions", "webinars", "contact"]
         }
       />
     </div>
@@ -1301,17 +1450,19 @@ function Demo() {
         <List paths={["", "platform", "request-a-demo"]} />
       </div>
     );
+  function issue(k, value) {
+    if (!value.trim()) return t("Required|必須");
+    if (k==="email" && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(value))
+      return t("Enter a valid work email.|有効なメールを入力してください。");
+    if (/[<>\r\n]/.test(value)) return t("Remove angle brackets.|山かっこを削除してください。");
+  }
   async function submit(e) {
     e.preventDefault();
     if (submitting.current) return;
     const data = Object.fromEntries(new FormData(e.currentTarget)),
       errors = {};
     for (let k of ["person", "email", "org", "country", "product"])
-      if (!data[k]?.trim()) errors[k] = t("Required|必須");
-    if (!/^\S+@[^\s@]+\.[^\s@]+$/.test(data.email))
-      errors.email = t(
-        "Enter a valid work email.|有効なメールを入力してください。",
-      );
+      if (issue(k,data[k] || "")) errors[k] = issue(k,data[k] || "");
     error(errors);
     if (Object.keys(errors).length) {
       form.current.elements[Object.keys(errors)[0]].focus();
@@ -1411,6 +1562,7 @@ function Demo() {
             type="button"
             class="line"
             onClick={() => {
+              error(previous=>({server:previous.server,conflict:previous.conflict}));
               let f = form.current.elements;
               f.person.value = "Alex Example";
               f.email.value = "alex@example.org";
@@ -1426,6 +1578,13 @@ function Demo() {
           let props = {
             name: k,
             required: true,
+            onBlur: e=>{
+              const value=e.currentTarget.value;
+              if(value || err[k]) error(prev=>({...prev,[k]:issue(k,value)}));
+            },
+            onInput: e=>{
+              if(err[k] && !issue(k,e.currentTarget.value)) error(prev=>({...prev,[k]:undefined}));
+            },
             "aria-invalid": !!err[k],
             "aria-describedby": err[k] ? k + "Err" : undefined,
           };
@@ -1868,7 +2027,7 @@ function Content() {
           <h1>{name(path)}</h1>
         </div>
       </div>
-      {path.startsWith("platform") ? (
+      {path === finderPath ? <Finder /> : path.startsWith("platform") ? (
         <Platform />
       ) : path === "solutions" ? (
         <div class="wrap pad">
@@ -1905,6 +2064,7 @@ export function app(p, j) {
         <Content />
       </main>
       <Footer />
+      <ReadingTools />
     </>
   );
 }

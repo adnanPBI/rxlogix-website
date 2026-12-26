@@ -81,7 +81,7 @@ try:
     p.wait_for_function('Array.from(document.images).every(i=>i.loading==="lazy" || i.complete)', timeout=15000)
     v=p.evaluate('''()=>[document.body.scrollWidth,document.querySelectorAll("h1").length,Array.from(document.images).filter(i=>i.loading!=="lazy"&&!i.naturalWidth).length]''')
     if v!=[w,1,0] or r.status!=200:problems.append([key,w,v,r.status])
-  check('all 130 bilingual routes at both 360 and 1440', not problems)
+  check('all bilingual routes at both 360 and 1440', not problems)
   b.close()
 finally:
  if server:server.terminate()

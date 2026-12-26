@@ -32,3 +32,20 @@ test("every module and domain has a unique direct route, local parent, contextua
   }
  }
 });
+
+test("finder is reachable from each language and module navigation wraps", () => {
+  for (const lang of ["", "ja/"]) {
+    const page = slug => fs.readFileSync("dist/" + lang + slug + "index.html", "utf8");
+    const url = "/" + lang + "platform/module-finder/";
+    for (const slug of ["", "platform/"]) assert(page(slug).includes('href="' + url + '"'));
+    assert.equal((page("platform/module-finder/").match(/aria-pressed="false"/g) || []).length, 8);
+    const slugs = modules.map(m => "platform/" + m[0].toLowerCase().replaceAll(" ", "-") + "/");
+    slugs.forEach((slug, i) => {
+      const pager = page(slug).split('class="pager"')[1].split("</div>")[0];
+      for (const offset of [-1, 1]) {
+        const dest = slugs[(i + offset + slugs.length) % slugs.length];
+        assert(pager.includes('href="/' + lang + dest + '"'), slug + " to " + dest);
+      }
+    });
+  }
+});

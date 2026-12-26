@@ -18,7 +18,7 @@ export const modules = [
     "Report A mentions hospitalization.|報告Aは入院あり。",
     "A goes to urgent review. B is a routine date correction.|Aは優先確認。Bは日付訂正。",
     "Route B to the case owner for verification.|Bを担当者に送付。",
-    "intake sorting",
+    "intake sorting prioritise urgent serious",
   ],
   [
     "PV Gateway",
@@ -38,7 +38,7 @@ export const modules = [
     "Case 62 needs a batch number.|症例62のロット番号が必要。",
     "The reporter enters B12 in the follow-up form.|報告者がフォームにB12を入力。",
     "B12 returns to case 62 for review.|症例62に反映し確認。",
-    "follow up forms",
+    "follow up forms missing information",
   ],
   [
     "PV Reports",
@@ -78,7 +78,7 @@ export const modules = [
     "Choose the quarterly totals table.|四半期集計表を選択。",
     "Insert it in the summary section.|要約に挿入。",
     "Export the approved report as a PDF.|承認版をPDFで出力。",
-    "authoring publishing",
+    "authoring publishing write documents",
   ],
   [
     "PV Agreements",
@@ -138,7 +138,7 @@ export const modules = [
     "Case database + partner feed|症例DBと提携先データ",
     "PV DataHub aligns the records.|PV DataHubで統合。",
     "PV Reports + PV Signal|PV ReportsとPV Signal",
-    "data foundation integration",
+    "data foundation integration data warehouse",
   ],
 ];
 export const domains = [
@@ -212,6 +212,7 @@ export const core = [0, 4, 9],
 export const pages = {
   "": "Home|ホーム",
   platform: "Platform|製品",
+  "platform/module-finder": "Find your modules|モジュールを探す",
   "platform/architecture": "Platform architecture|プラットフォーム構成",
   solutions: "Solutions|ソリューション",
   "pvone-ai": "PVOne.AI",
