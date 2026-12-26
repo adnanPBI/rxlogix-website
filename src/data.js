@@ -1,3 +1,5 @@
+import {visible} from "./schedule.js";
+import schedule from "./schedule.json" with {type:"json"};
 import published from "./approved.json" with { type: "json" };
 export const modules = [
   [
@@ -265,6 +267,7 @@ export const resources = [
     "Imperial Hotel, Tokyo · JST|帝国ホテル東京・日本時間",
     "Meet the pharmacovigilance community in Tokyo. Check the organizer’s page for the agenda, session times and registration.|東京で医薬品安全性の専門家と交流。時間や申込は主催者サイトで確認してください。",
     "rxlogix-pv-innovation-conference-japan-2027",
+    "2027-03-17T00:00:00+09:00",
   ],
   [
     "webinars",
@@ -350,6 +353,7 @@ export const resources = [
     "Copenhagen · CET|コペンハーゲン・中央欧州時間",
     "The Nordic meeting took place at Hotel Scandic CPH Strandpark. See the event archive.|会場はホテル・スカンディックCPHストランドパーク。",
     "nordic-pharmacovigilance-day-2026",
+    "2026-11-12T00:00:00+01:00",
   ],
 ];
 export const article = (r) => r[0] + "/" + r[1];
@@ -358,4 +362,11 @@ for (const [key, copy] of Object.entries(published)) {
   const rows = { modules, domains, resources }[kind];
   if (rows?.[i]?.[j] && typeof copy === "string") rows[i][j] = copy;
 }
-resources.forEach((r) => (pages[article(r)] = r[2]));
+// Capture the most recent catalog transition so builds stay reproducible between releases.
+export const builtAt = typeof BUILD_TIME === "number" ? BUILD_TIME :
+  Math.max(0,...resources.flatMap(r=>{
+    const policy=schedule[article(r)];
+    return [policy?.from || r[3]+"T00:00:00Z",policy?.until,r[9]].map(Date.parse);
+  }).filter(t=>t<=Date.now()));
+export const library = resources.filter(r=>visible(r,schedule[article(r)],builtAt));
+library.forEach((r) => (pages[article(r)] = r[2]));

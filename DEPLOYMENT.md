@@ -60,3 +60,9 @@ With the site running, set BASE to its origin and BROWSER to a Chromium
 executable. Run python tests/discovery.py with Python Playwright installed.
 It checks selection, locale changes, contextual demo links, keyboard navigation,
 touch events and inline validation without submitting a form.
+
+## Resource publication
+
+Keep resource rows in their original order for editorial revision IDs. Add the route to src/schedule.json only after review. Set status to published, with optional ISO timestamps from (inclusive) and until (exclusive). A missing record hides that route. Rebuild and redeploy at each release or withdrawal. This is a public demo repository. Never store confidential drafts here.
+
+Event rows use an exclusive local cutoff with UTC offset at index 9. Replace date-only end-of-day assumptions with organizer-confirmed closing times when available. Open browser tabs update event lists and registration labels every 15 seconds. Regenerate static HTML after an event for visitors without JavaScript.

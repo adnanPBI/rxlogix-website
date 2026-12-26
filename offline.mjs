@@ -3,7 +3,7 @@ import {build} from 'esbuild'
 const mime={webp:'image/webp',png:'image/png',mp4:'video/mp4',mp3:'audio/mpeg',vtt:'text/vtt',txt:'text/plain',woff2:'font/woff2'}
 let assets={}
 for(const p of [...fs.readdirSync('dist/media').filter(s=>!s.endsWith('.txt')).map(n=>'/media/'+n),'/checklist0.txt','/checklist1.txt']){
-assets[p]='data:'+mime[p.split('.').at(-1)]+';base64,'+fs.readFileSync('dist'+p,'base64')
+if(fs.existsSync('dist'+p)) assets[p]='data:'+mime[p.split('.').at(-1)]+';base64,'+fs.readFileSync('dist'+p,'base64')
 }
 let source=fs.readFileSync('src/app.jsx','utf8').split('if (typeof document !== "undefined")')[0]
  .replaceAll('location.search','offlineRoute().search')

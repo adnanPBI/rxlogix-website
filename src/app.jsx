@@ -1,3 +1,4 @@
+import {upcoming, featured} from "./schedule.js";
 import {workflows} from "./workflows.js";
 import regions from "./regions.json";
 import { h, Fragment, hydrate, render } from "preact";
@@ -15,7 +16,7 @@ import {
   product as prod,
   domain as dom,
   cats,
-  resources as R,
+  library as R, builtAt,
   article,
 } from "./data.js";
 import films from "./film.json";
@@ -69,7 +70,7 @@ const demo = () => (
         ? "?product=" +
           (idx >= 0 ? idx : D[dx][5]) +
           (dx >= 0 ? "&domain=" + dx : "")
-        : "")
+        : resource ? "?product="+resource[4]+"&domain="+resource[5] : "")
     }
   />
 );
@@ -423,7 +424,7 @@ function Footer() {
                 "Independent website concept · Sample data only|独立したサイト提案・サンプルデータのみ",
               )}
             </span>
-            <A p="privacy">{t("Cookie choices|Cookieの設定")}</A>
+            <A p="privacy" href={url("privacy")+"#choices"}>{t("Cookie choices|Cookieの設定")}</A>
           </div>
         </div>
       </footer>
@@ -431,13 +432,21 @@ function Footer() {
   );
 }
 function Media({ kind, auto = false }) {
-  const [failed, fail] = state(false);
+  const [failed, fail] = state(false), player=ref(), [current,setCurrent]=state(0);
+  const chapters=[
+    [0,"Review the reports|報告を確認"],
+    [9.58,"Check for duplicates|重複を確認"],
+    [18.5,"Compare the cases|症例を比較"],
+    [26.91,"Record the decision|判断を記録"]
+  ];
   return (
     <div class="media">
       {kind === "audio" ? (
         <audio controls src="/media/audio.mp3" preload="none" aria-label={t("Illustrative audio recording|解説音声")} onError={()=>fail(true)} />
       ) : (
         <video
+          ref={player}
+          onTimeUpdate={kind==="signal" ? e=>setCurrent(e.currentTarget.currentTime) : undefined}
           src={"/media/" + kind + ".mp4"}
           controls
           aria-label={t("Illustrative video recording|解説動画")}
@@ -465,6 +474,17 @@ function Media({ kind, auto = false }) {
           ))}
         </video>
       )}
+      {kind==="signal" && !failed && <div class="chapters">
+        <strong>{t("Chapters|チャプター")} · 0:36</strong>
+        {chapters.map(([at,title],i)=><button type="button"
+          aria-current={current>=at && current<(chapters[i+1]?.[0]??Infinity) ? "true":undefined}
+          onClick={()=>{
+            const v=player.current;
+            v.currentTime=at;
+            v.play().catch(()=>{if(v.error) fail(true)});
+          }}><span>0:{String(Math.floor(at)).padStart(2,"0")}</span>{t(title)}<I n="Play" size={16}/></button>)}
+      </div>}
+      {kind==="audio" && <small>{t("Audio brief · 0:18 · English|音声解説・0:18・英語")}</small>}
       {failed && <p role="alert" class="mediaNotice">{t("Recording unavailable. Read the transcript below.|録画を再生できません。以下の文字起こしをご覧ください。")}</p>}
       <details open={failed || undefined}>
         <summary>{t("Transcript|文字起こし")}</summary>
@@ -716,12 +736,14 @@ function Core() {
     </section>
   );
 }
+const recording = R.find(r=>r[1]==="signal-detection");
+const study = R.find(r=>r[1]==="migration");
 function QuickStart() {
   const tasks = [
     ["Files", "Manage safety cases|症例を管理", "Intake, follow-up and review|受付・追跡・評価", prod(0)],
     ["ChartColumn", "Prepare safety reports|安全性報告を作成", "Periodic and ad hoc reporting|定期報告・随時検索", prod(4)],
     ["Activity", "Investigate a signal|シグナルを調査", "Follow a sample signal review|シグナル評価の例", prod(9)],
-    ["Play", "Watch a product walkthrough|製品の解説を見る", "Sample recording and transcript|解説動画・文字起こし", article(R[1])],
+    recording && ["Play", "Watch a product walkthrough|製品の解説を見る", "Sample recording and transcript|解説動画・文字起こし", article(recording)],
   ];
   return <section class="quickStart" aria-label={t("Start with a task|目的から探す")}>
     <div class="wrap quickLayout">
@@ -730,7 +752,7 @@ function QuickStart() {
         {link(finderPath)}
       </div>
       <div class="quickLinks">
-        {tasks.map(([icon,title,description,p]) => <A p={p} c="quickCard" icon="ArrowUpRight">
+        {tasks.filter(Boolean).map(([icon,title,description,p]) => <A p={p} c="quickCard" icon="ArrowUpRight">
           <span class="quickIcon"><I n={icon} size={24}/></span>
           <span><strong>{t(title)}</strong><small>{t(description)}</small></span>
         </A>)}
@@ -738,11 +760,16 @@ function QuickStart() {
     </div>
   </section>;
 }
-function newestResources() {
-  const end = r => Date.parse(r[3] + "T23:59:59+09:00");
-  const upcoming = R.filter(r=>r[0]==="events" && end(r) >= Date.now()).sort((a,b)=>a[3].localeCompare(b[3]));
-  const releases = R.filter(r=>r[0]==="news" && end(r) < Date.now()).sort((a,b)=>b[3].localeCompare(a[3]));
-  return [...upcoming.slice(0,1), ...R.filter(r=>r[0]==="webinars" && r[1]==="signal-detection"), ...releases.slice(0,1)];
+// SSR and hydration agree even when an event ends between builds.
+function useClock(){
+  const [now,setNow]=state(builtAt);
+  effect(()=>{
+    const tick=()=>setNow(Date.now());
+    tick();
+    const timer=setInterval(tick, 15000);
+    return ()=>clearInterval(timer);
+  },[]);
+  return now;
 }
 function EvidenceMetrics() {
   const approved = publishableClaims(claims);
@@ -754,6 +781,7 @@ function EvidenceMetrics() {
   </div>;
 }
 function Home() {
+  const now=useClock();
   return (
     <>
       <Hero />
@@ -773,7 +801,7 @@ function Home() {
         </div>
       </section>
       <AI />
-      <section class="tint">
+      {study && <section class="tint">
         <div class="wrap pad split">
           <img class="photo" loading="lazy" src="/media/people.webp" alt="" />
           <div>
@@ -781,11 +809,11 @@ function Home() {
             <h2>
               {t("A new home for safety cases.|症例管理を新しい基盤へ。")}
             </h2>
-            <p>{t(R[3][7])}</p>
-            {link(article(R[3]), "Read the case study|事例を読む")}
+            <p>{t(study[7])}</p>
+            {link(article(study), "Read the case study|事例を読む")}
           </div>
         </div>
-      </section>
+      </section>}
       <div class="wrap pad">
         <div class="row lead">
           <h2>{t("The business case|導入効果")}</h2>
@@ -800,7 +828,7 @@ function Home() {
             <h2>{t("What’s new|最新情報")}</h2>
             {link("interact", "All resources|全リソース")}
           </div>
-          <Articles items={newestResources()} />
+          <Articles items={featured(R,now)} />
         </div>
       </section>
     </>
@@ -982,8 +1010,8 @@ function Detail() {
                 18
               </div>
             )}
-            {idx === 9 &&
-              link(article(R[1]), "Watch signal review|シグナル評価を見る")}
+            {idx === 9 && recording &&
+              link(article(recording), "Watch signal review|シグナル評価を見る")}
           </div>
           <div>
             {dx>=0 && <div class="domainContext"><small>{t("Domain scenario · fictional|領域の架空事例")}</small><br/><strong>{t("Proposed starting product|推奨製品")} · {M[i][0]}</strong></div>}
@@ -1159,10 +1187,15 @@ function AI() {
   );
 }
 function Articles({ items }) {
+  const now=useClock();
   return (
     <div class="grid">
       {items.map((r) => (
-        <A c="tile article" p={article(r)}><div class="cover" aria-hidden="true"><img loading="lazy" alt="" src={"/media/"+(["webinars","insights","events"].includes(r[0])?"network-768":r[0]==="case-studies"||r[0]==="podcasts"?"people-768":"hero-768")+".webp"}/><I n={({events:"Globe",webinars:"Play",podcasts:"Activity",news:"BookOpen",publications:"Download"})[r[0]]||"Files"} size={24}/></div>
+        <A c="tile article" p={article(r)}><div class={"cover art-"+r[0]} aria-hidden="true">
+          {r[0]==="events" ? <div class="dateBlock"><b>{r[3].slice(-2)}</b>{new Date(r[3]+"T00:00:00Z").toLocaleString(ja?"ja-JP":"en-US",{month:"short",timeZone:"UTC"})}</div>
+          : r[0]==="podcasts" ? <div class="wave">{Array.from({length:42},(_,i)=><i style={{height:12+Math.abs(Math.sin(i*8)*Math.cos(i*.18))*80+"%"}}/>)}</div>
+          : r[0]==="publications" ? <div class="paper">TXT</div> :
+          <><img loading="lazy" alt="" src={"/media/"+(["webinars","insights","events"].includes(r[0])?"network-768":r[0]==="case-studies"||r[0]==="podcasts"?"people-768":"hero-768")+".webp"}/><I n={({events:"Globe",webinars:"Play",podcasts:"Activity",news:"BookOpen",publications:"Download"})[r[0]]||"Files"} size={24}/></>}</div>
           <small>
             {name(r[0])} · {r[3]}
           </small>
@@ -1174,8 +1207,7 @@ function Articles({ items }) {
                 ? "Watch|視聴"
                 : r[0] === "podcasts"
                   ? "Listen|聴く"
-                  : r[0] === "events" &&
-                      new Date(r[3] + "T23:59:59+09:00") > Date.now()
+                  : upcoming(r,now)
                     ? "Registration|参加申込"
                     : "View details|詳細",
             )}
@@ -1197,7 +1229,7 @@ function Library() {
         (!mod[0] || mod[0] == r[4]) &&
         (!d[0] || d[0] == r[5]),
     ).sort((a, b) => b[3].localeCompare(a[3]));
-  let past = (r) => new Date(r[3] + "T23:59:59+09:00") < Date.now();
+  const now=useClock(), past=r=>!upcoming(r,now);
   // Drive URLs from hydrated filters, not location during the first client render.
   // Server markup and initial virtual DOM must agree, then the effects update both.
   const filterQuery = new URLSearchParams();
@@ -1253,9 +1285,10 @@ function Library() {
   );
 }
 function Article() {
-  let r = resource;
+  const r = resource, now=useClock();
+  const related=R.find(x=>x!==r&&(x[4]===r[4]||x[5]===r[5])) || R.find(x=>x!==r);
   return (
-    <div class="wrap pad split">
+    <div class="wrap pad split story">
       <div>
         {kicker(r[6])}
         <h1>{t(r[2])}</h1>
@@ -1264,25 +1297,7 @@ function Article() {
         </small>
         <p>{t(r[7])}</p>
 
-        {r[0]==="insights" && <p class="byline">{t("Illustrative editorial note · RxLogix website concept team|編集例・ウェブサイト提案チーム")}</p>}
-        {r[0]==="publications" && <p class="byline">{t("Plain text file · UTF-8 · less than 1 KB|テキスト・UTF-8・1 KB未満")}</p>}
-        {r[8] &&
-          external(
-            r[8],
-            r[1] === "tokyo" &&
-              Date.now() < Date.parse("2027-03-16T23:59:59+09:00")
-              ? "Registration & agenda|申込と日程"
-              : r[0] === "webinars"
-                ? "Official webinar|公式ウェビナー"
-                : "Read original|原文を読む",
-          )}
-        {r[0] === "publications" && (
-          <a class="line" download href={"/checklist" + +ja + ".txt"}>
-            {t("Download checklist|資料をダウンロード")}
-            <I n="Download" />
-          </a>
-        )}
-        <List paths={[prod(r[4]), dom(r[5]), r[0],article(R.find(x=>x!==r&&(x[4]===r[4]||x[5]===r[5]))||R[r===R[1]?0:1])]}/>
+
       </div>
       {r[1] === "signal-detection" ? (
         <Media kind="signal" />
@@ -1299,6 +1314,26 @@ function Article() {
           alt=""
         />
       )}
+      <div class="storyLinks">
+        {r[0]==="insights" && <p class="byline">{t("Illustrative editorial note · RxLogix website concept team|編集例・ウェブサイト提案チーム")}</p>}
+        {r[0]==="publications" && <p class="byline">{t("Plain text file · UTF-8 · less than 1 KB|テキスト・UTF-8・1 KB未満")}</p>}
+        {r[8] &&
+          external(
+            r[8],
+            upcoming(r,now)
+              ? "Registration & agenda|申込と日程"
+              : r[0] === "webinars"
+                ? "Official webinar|公式ウェビナー"
+                : "Read original|原文を読む",
+          )}
+        {r[0] === "publications" && (
+          <a class="line" download href={"/checklist" + +ja + ".txt"}>
+            {t("Download checklist|資料をダウンロード")}
+            <I n="Download" />
+          </a>
+        )}
+        <List paths={[prod(r[4]), dom(r[5]), r[0],...(related?[article(related)]:[])]}/>
+      </div>
     </div>
   );
 }
@@ -1850,7 +1885,7 @@ function Other() {
   const updateFilter=useFilter("module"),city=useFilter("city"),area = useFilter("area"),
     [consent, set] = state("");
   effect(() => set(localStorage.rxConsent || "no"), []);
-  const updates = [R[7],R[2]].sort((a,b)=>b[3].localeCompare(a[3]));
+  const updates = R.filter(r=>r[0]==="news"||r[1]==="reporting").sort((a,b)=>b[3].localeCompare(a[3]));
   let entry = info[path],
     arr = path === "locations" ? locations : jobs,
     options = Array.from(
@@ -1877,7 +1912,7 @@ function Other() {
         )}
         {path === "privacy" && (
           <>
-            <p role="status">
+            <p id="choices" tabindex="-1" role="status">
               {t(
                 consent === "yes"
                   ? "Measurement enabled|測定有効"
@@ -1942,7 +1977,7 @@ function Other() {
         {path === "404" && <List paths={["", "site-search", "contact"]} />}
         {path === "company" && <List paths={company.slice(1)} />}
         {path === "innovation" && <><Filter label="Product|製品" pair={updateFilter} items={productOptions.filter(([i])=>[4,9,11].includes(i))}/>
-          <Articles items={updates.filter(r=>!updateFilter[0]||r[4]==updateFilter[0]||r===R[7]&&updateFilter[0]==="9")}/></>}
+          <Articles items={updates.filter(r=>!updateFilter[0]||r[4]==updateFilter[0]||r[1]==="analytics"&&updateFilter[0]==="9")}/></>}
         {path==="trust"&&<><div class="verify">{[["Hosting & access|ホスティングとアクセス","Confirm data regions, retention, access roles and recovery targets with the hosting team.|データ所在地、保持期間、権限と復旧目標を確認します。"],["Integration & migration|統合と移行","Ask for the interface inventory and checks that reconcile imported cases with source totals.|移行前後の症例数の照合方法を確認します。"],["Validation evidence|検証の根拠","Request the current validation package, release scope, change history and dated security evidence.|最新の検証資料、対象範囲、変更履歴と日付付きの証拠を依頼します。"]].map(([a,b])=><details><summary>{t(a)}</summary><p>{t(b)}</p></details>)}</div><List paths={["privacy","contact","regulatory-adoption"]}/></>}
         {value.includes(path) && (
           <List paths={value.filter((x) => x !== path).concat("webinars")} />
@@ -2033,9 +2068,11 @@ function Content() {
   if (path === "request-a-demo" || path === "confirmation") return <Demo />;
   return (
     <>
-      <div class="banner">
+      <div class={"banner"+(path==="interact" || path in cats ? " resourceBanner":"")}>
         <div class="wrap">
           <h1>{name(path)}</h1>
+          {(path==="interact" || path==="webinars") && recording &&
+            <A p={article(recording)} c="watchNow"><I n="Play"/><span>{t("Watch signal review|シグナル評価を見る")} · 0:36</span></A>}
         </div>
       </div>
       {path === finderPath ? <Finder /> : path.startsWith("platform") ? (

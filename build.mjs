@@ -2,8 +2,9 @@ import { build } from "esbuild";
 import { render } from "preact-render-to-string";
 import fs from "node:fs";
 import * as icons from "lucide";
-import { pages as P, modules, domains } from "./src/data.js";
+import { pages as P, modules, domains, builtAt } from "./src/data.js";
 const config = {
+  define: { BUILD_TIME: String(builtAt) },
   entryPoints: ["src/app.jsx"],
   bundle: true,
   jsxFactory: "h",
@@ -79,7 +80,7 @@ const live = process.env.PUBLIC_INDEX === "yes";
 let urls = [];
 for (const j of [false, true]) {
   const translate = (s) => s.split("|")[+j] || s.split("|")[0];
-  write(
+  if (Object.hasOwn(P,"publications/review-checklist")) write(
     "checklist" + +j + ".txt",
     translate(
       "Signal review checklist\n1. Verify the original source and report date.\n2. Link duplicates.\n3. Compare the same population over a defined period.\n4. Record the reviewer, decision and next review date.|シグナル評価チェックリスト\n1. 情報源と報告日の確認\n2. 重複の確認\n3. 同一集団・期間での比較\n4. 担当者、判断、再評価日を記録",
@@ -92,8 +93,8 @@ for (const j of [false, true]) {
     let main = render(app(p, j)),
       title = translate(s),
       desc =
-        main.match(/<main[^>]*>.*?<p>([^<]+)<\/p>/s)?.[1] ||
-        title + " · RxLogix";
+        title + " · " + (main.split("</main>")[0].match(/<main[^>]*>.*?<p>([^<]+)<\/p>/s)?.[1] ||
+          translate("RxLogix drug safety platform|RxLogix 医薬品安全性基盤"));
     const pub =
       live &&
       !["404", "confirmation", "request-a-demo", "site-search"].includes(p);
@@ -127,6 +128,7 @@ for (const j of [false, true]) {
         "@context": "https://schema.org",
         "@type": "WebPage",
         name: title,
+        description: desc.replaceAll("&quot;", '"').replaceAll("&#39;", "'").replaceAll("&amp;", "&"),
         url: base + "/" + dir,
         inLanguage: j ? "ja" : "en",
       }) +
