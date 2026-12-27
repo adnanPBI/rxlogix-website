@@ -1873,3 +1873,57 @@ nav.crumb {
 .partnerDesk .btn {margin-top:16px}
 summary:focus-visible,button:focus-visible,a:focus-visible {outline:3px solid #057390;outline-offset:4px;box-shadow:0 0 0 4px white}
 @media(max-width:480px){.tourActions{gap:8px}.openTour{font-size:14px}.tourActions .btn{font-size:14px}.tour .stage{padding:14px}.profiles dialog h2{font-size:26px}}
+
+/* Release 3: focused journey design, consistent accessible status styling. */
+.heroProof {display:flex;gap:8px 18px;flex-wrap:wrap;margin:-10px 0 25px;color:#24445e;font-size:13px;font-weight:650}
+.heroProof span {display:inline-flex;align-items:center;gap:6px}
+.heroProof svg {color:var(--strong)}
+.domainScenario {background:#fff;color:var(--ink);text-align:left;border-radius:20px;overflow:hidden;box-shadow:0 20px 48px #020e2380}
+.scenarioHeading {display:flex;align-items:center;padding:18px;gap:12px;border-bottom:1px solid var(--line)}
+.scenarioHeading div {flex:1;min-width:0;display:grid;gap:3px}
+.scenarioHeading small,.scenarioBody small{display:block;margin:0;color:var(--strong);font-size:11px;letter-spacing:.04em}
+.scenarioHeading strong{font-size:18px;line-height:1.3}
+.scenarioHeading>svg{color:#087586}
+.statusPill{font-size:11px;border-radius:30px;padding:5px 9px;background:#ecf7f5;color:#145b57;font-weight:700}
+.scenarioSteps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;padding:12px;background:#f2f6fa}
+.scenarioSteps button{background:white;color:#405567;min-height:58px;border-radius:12px;font-size:12px;flex-direction:column;gap:3px;padding:7px;text-align:center;line-height:1.3}
+.scenarioSteps button span{font-size:11px;font-weight:800;letter-spacing:.08em}
+.scenarioSteps button[aria-pressed=true]{background:#12324c;color:white}
+.scenarioBody{padding:20px;min-height:128px}
+.scenarioBody h3{margin-top:11px;font-size:clamp(17px,2vw,24px);line-height:1.25;letter-spacing:-.025em}
+.scenarioFoot{padding:12px 18px;border-top:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.scenarioFoot>span{font-size:12px;color:#4c5c70}
+.marketCard{display:grid;gap:14px;grid-template-columns:minmax(0,1fr) minmax(0,1fr);align-items:end;border:1px solid #d9e5eb;background:linear-gradient(135deg,#f2f7fa,#fff)}
+.marketCard p{margin:8px 0 0;font-size:16px}
+.marketCard>div{grid-column:1/-1}
+.marketCard>label{align-self:center}
+.marketCard>.btn{width:fit-content;grid-column:1/-1}
+.sourceNote,.mediaDisclosure,.directoryNote{display:block;color:#395469;font-size:13px;font-weight:550;line-height:1.55}
+.sourceNote{margin:10px 0 8px}
+.mediaDisclosure{display:flex;align-items:center;gap:8px;margin-bottom:14px}
+.directoryNote{background:#f4f8fa;padding:13px 16px;border-left:3px solid #087586;border-radius:4px 12px 12px 4px}
+.contactRoutes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:26px}
+.contactRoute{display:flex;gap:14px;border:1px solid var(--line);border-radius:16px;padding:20px;background:linear-gradient(145deg,#fff,#f5f9fc)}
+.contactRoute>svg{color:#087586;margin-top:3px}
+.contactRoute h3{font-size:20px;line-height:1.25}
+.contactRoute p{font-size:15px;margin:8px 0}
+.contactRoute .line{min-height:44px}
+.trustPreview{display:flex;gap:17px;background:#edf6f6;border:1px solid #cfe5e5;border-radius:18px;padding:22px;margin:26px 0;color:#164c5a}
+.trustPreview p{font-size:16px;margin:10px 0}
+.tour .rail button{display:flex;flex-direction:column;gap:3px;min-height:62px}
+.tour .rail button span{font-size:11px;font-weight:700}
+@media(max-width:760px){.heroProof{margin-bottom:18px}.productDemo:has(.domainScenario){padding:13px}.scenarioHeading{padding:14px}.scenarioBody{min-height:118px}.marketCard,.contactRoutes{grid-template-columns:1fr}.marketCard>div,.marketCard>.btn{grid-column:auto}.scenarioFoot{gap:0}.scenarioFoot .line{min-height:44px}.contactRoute{padding:16px}}
+@media(prefers-reduced-motion:reduce){.heroProof,.domainScenario,.contactRoute,.marketCard{animation:none;transition:none}}
+.receiptRoute{display:flex;align-items:flex-start;gap:12px;background:#edf6f4;border:1px solid #c7e4df;padding:16px;border-radius:14px;max-width:660px;color:#164e52;margin:22px 0}
+.receiptRoute p{font-size:15px;margin:6px 0 0}
+.sessionTiming{display:flex;gap:13px;align-items:flex-start;border:1px solid #dce7ee;background:#f7fafc;padding:18px;border-radius:14px;color:#183b53}
+.sessionTiming>svg{color:var(--strong)}
+.sessionTiming>div{display:grid;gap:5px;min-width:0}
+.sessionTiming strong{font-size:16px}
+.sessionTiming span{font-size:14px}
+/* Contact guide fits the full content width: six clearly distinct paths. */
+.reading:has(.contactRoutes){max-width:none}
+.contactRoute .line{margin-right:14px}
+.contactRoute:nth-child(5){border-color:#e9c5ab;background:#fff7f1}
+.contactRoute:nth-child(5)>svg{color:var(--strong)}
+@media(min-width:993px){.contactRoutes{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.contactRoute{min-height:168px;align-items:flex-start}}

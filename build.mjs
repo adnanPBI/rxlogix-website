@@ -1,9 +1,19 @@
 import { build } from "esbuild";
 import { render } from "preact-render-to-string";
 import fs from "node:fs";
+import {publicClaims} from "./src/claims.js";
+import redirects from "./src/redirects.json" with {type:"json"};
+import {redirectMap} from "./lib/redirects.js";
+import claimRegister from "./src/claims.json" with {type:"json"};
 import * as icons from "lucide";
 import { pages as P, modules, domains, builtAt } from "./src/data.js";
+const projection = publicClaims(claimRegister);
+const publicEvidence = {name:"public-evidence-only",setup(build){
+ build.onResolve({filter:/^\.\/claims-public\.js$/},()=>({path:"claims-public",namespace:"rx-evidence"}));
+ build.onLoad({filter:/.*/,namespace:"rx-evidence"},()=>({contents:"export default "+JSON.stringify(projection),loader:"js"}));
+}};
 const config = {
+  plugins: [publicEvidence],
   define: { BUILD_TIME: String(builtAt) },
   entryPoints: ["src/app.jsx"],
   bundle: true,
@@ -142,6 +152,9 @@ for (const j of [false, true]) {
     if (pub) urls.push("<url><loc>" + base + "/" + dir + "</loc></url>");
   }
 }
+// Manifest is server-only: do not copy migration approval metadata into dist.
+const keep=new Set(Object.keys(P).flatMap(p=>["/"+(p?p+"/":""),"/ja/"+(p?p+"/":"")]));
+fs.writeFileSync(".redirect-map.json",JSON.stringify({keep:[...keep],aliases:Object.fromEntries(redirectMap(redirects,keep))}));
 write(
   "sitemap.xml",
   '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +

@@ -8,3 +8,5 @@ qa/
 .ssr.mjs
 .editor/
 RxLogix_Offline.html
+
+.redirect-map.json

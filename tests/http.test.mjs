@@ -25,6 +25,8 @@ test("HTTP: readiness, content security, warm delivery, media ranges and test re
  let suffix=await fetch(base+"/media/brand.mp4",{headers:{Range:"bytes=-128"}});
  assert.equal(suffix.status,206);assert.equal((await suffix.arrayBuffer()).byteLength,128);
  assert.equal((await fetch(base+"/media/brand.mp4",{headers:{Range:"bytes=-0"}})).status,416);
+ let canonical=await fetch(base+"/ja/platform?product=9",{redirect:"manual"});
+ assert.equal(canonical.status,308);assert.equal(canonical.headers.get("location"),"/ja/platform/?product=9");
  let missing=await fetch(base+"/ja/nonexistent/");
  assert.equal(missing.status,404);assert.match(await missing.text(),/lang="ja"/);
  let config=await fetch(base+"/api/request/");assert.equal((await config.json()).live,false);

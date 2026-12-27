@@ -1,3 +1,4 @@
+import {territoryFor} from "../lib/routing.js";
 import regions from "../src/regions.json" with { type: "json" };
 import { modules, domains } from "../src/data.js";
 import { createHash } from "node:crypto";
@@ -33,10 +34,10 @@ export function parse(data, live) {
     )
       return null;
     const campaign = Object.fromEntries(
-      Object.entries(d.campaign || {}).filter(
+      Object.entries(d.analyticsConsent===true && d.campaign && typeof d.campaign==="object" && !Array.isArray(d.campaign) ? d.campaign : {}).filter(
         ([k, v]) =>
           /^utm_(source|medium|campaign|content|term)$/.test(k) &&
-          /^[\w-]{1,80}$/.test(v),
+          typeof v==="string" && /^[\w-]{1,80}$/.test(v),
       ),
     );
     Object.assign(out, {
@@ -46,9 +47,12 @@ export function parse(data, live) {
       country: d.country,
       consent: d.consent === "on",
       domain: /^[0-7]$/.test(d.domain) ? domains[d.domain][0] : "",
-      source: /^\/[a-z0-9\/-]{0,100}$/.test(d.source) ? d.source : "",
+      source: d.analyticsConsent===true && typeof d.source==="string" && /^\/[a-z0-9\/-]{0,100}$/.test(d.source) ? d.source : "",
       campaign,
     });
+  } else {
+    out.country=d.country;
+    out.domain=typeof d.domain==="string" && /^[0-7]$/.test(d.domain)?domains[d.domain][0]:"";
   }
   return out;
 }
@@ -67,11 +71,10 @@ export default async function request(req, res, partner=false) {
     !req.headers["content-type"]?.startsWith("application/json")
   )
     return send(405, {});
-  if (
-    req.headers.origin &&
-    new URL(req.headers.origin).host !== req.headers.host
-  )
-    return send(403, {});
+  if (req.headers.origin) {
+    let origin; try { origin=new URL(req.headers.origin); } catch { return send(403, {}); }
+    if(!["http:","https:"].includes(origin.protocol)||origin.host!==req.headers.host||origin.username||origin.password||origin.pathname!=="/") return send(403,{});
+  }
   let ip = req.headers["x-real-ip"] || req.socket.remoteAddress,
     now = Date.now();
   for (let [k, v] of rate) if (v.until < now) rate.delete(k);
@@ -92,7 +95,7 @@ export default async function request(req, res, partner=false) {
   if (!record) return send(422, {});
   try {
     const result = await store(record, live);
-    return send(200, { reference: record.reference, storage: result });
+    return send(200, { reference: record.reference, storage: result, ...(!live&&result!=="test-legacy"?{territory:territoryFor(record)}:{}) });
   } catch (e) {
     return send(e?.code === "IDEMPOTENCY_CONFLICT" ? 409 : 503, {});
   }

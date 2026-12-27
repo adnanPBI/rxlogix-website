@@ -1,3 +1,5 @@
+import {analyticsAllowed,rememberChoice,clearTracking} from "./consent.js";
+import {scenarios} from "./domain-scenarios.js";
 import {sessionMode} from "./sessions.js";
 import {upcoming, featured} from "./schedule.js";
 import {workflows} from "./workflows.js";
@@ -21,8 +23,7 @@ import {
   article,
 } from "./data.js";
 import films from "./film.json";
-import claims from "./claims.json";
-import { publishableClaims } from "./claims.js";
+import claims from "./claims-public.js";
 let path, ja, idx, dx, resource;
 const t = (s) =>
     typeof s === "string" ? s.split("|")[+ja] || s.split("|")[0] : s,
@@ -177,7 +178,7 @@ function query(k, v) {
   history.replaceState(null, "", u);
 }
 function track(event) {
-  if (localStorage.rxConsent === "yes") {
+  if (analyticsAllowed(localStorage)) {
     window.dataLayer = window.dataLayer || [];
     window.dataLayer.push({ event, page: path, language: ja ? "ja" : "en" });
   }
@@ -229,7 +230,7 @@ function Header() {
       class="lang"
       title={ja ? "English" : "日本語"}
       href={(ja ? "" : "/ja") + "/" + (path ? path + "/" : "")}
-      onClick={(e) => (e.currentTarget.search = location.search)}
+      onClick={(e) => {e.currentTarget.search = location.search;e.currentTarget.hash = location.hash}}
       aria-label={ja ? "EN · English" : "JA · 日本語"}
     >
       <I n="Globe" size={18} />
@@ -442,6 +443,7 @@ function Media({ kind, auto = false }) {
   ];
   return (
     <div class="media">
+      <div class="mediaDisclosure"><I n="Play" size={15}/>{t("Illustrative recording · not official product or corporate media|参考録画・公式製品／企業動画ではありません")}</div>
       {kind === "audio" ? (
         <audio controls src="/media/audio.mp3" preload="none" aria-label={t("Illustrative audio recording|解説音声")} onError={()=>fail(true)} />
       ) : (
@@ -587,7 +589,11 @@ function Hero() {
             {kicker(s[1])}
             <h1>{s[ja ? 3 : 2]}</h1>
             <p>{t(s[4])}</p>
-            <div class="actions">
+            <div class="heroProof" aria-label={t("Platform approach|プラットフォームの特徴")}>
+               <span><I n="Layers" size={16}/>{t("Connected workflows|連携業務")}</span>
+               <span><I n="ShieldCheck" size={16}/>{t("Human review|人による確認")}</span>
+              </div>
+              <div class="actions">
               <A p={s[5]} c="btn" icon={arrow}>
                 {t(s[6])}
               </A>
@@ -773,7 +779,8 @@ function useClock(){
   return now;
 }
 function EvidenceMetrics() {
-  const approved = publishableClaims(claims);
+  const now=useClock();
+  const approved = claims.filter(c=>Date.parse(c.expiry)>now);
   if(!approved.length) return null;
   return <div class="grid evidenceMetrics" aria-label={t("Approved evidence|承認済みの根拠")}>
     {approved.map(c=><a class="tile" href={c.source}><small>{t(c.wording)}</small>
@@ -806,11 +813,12 @@ function Home() {
         <div class="wrap pad split">
           <img class="photo" loading="lazy" src="/media/people.webp" alt="" />
           <div>
-            {kicker("Customer story|導入事例")}
+            {kicker("Customer story · Source summary|導入事例・原文の要約")}
             <h2>
               {t("A new home for safety cases.|症例管理を新しい基盤へ。")}
             </h2>
             <p>{t(study[7])}</p>
+            <small class="sourceNote">{t("Illustrative image. Outcomes and publication rights await confirmation.|参考画像。成果と掲載権は確認待ちです。")}</small>
             {link(article(study), "Read the case study|事例を読む")}
           </div>
         </div>
@@ -972,11 +980,11 @@ function Tour({i}){
  function jump(s){play(false);seek(s)}
  const stamp=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
  return <>
- <button class="openTour" onClick={()=>{seek(0);dialog.current.showModal();play(true)}}><I n="Play" size={16}/>{t("Guided example|操作例")} · 1:12</button>
+ <button class="openTour" onClick={()=>{seek(0);dialog.current.showModal();play(!matchMedia("(prefers-reduced-motion: reduce)").matches)}}><I n="Play" size={16}/>{t("Guided example|操作例")} · 1:12</button>
  <dialog class="tour" ref={dialog} aria-label={m[0]} onClose={()=>play(false)}>
  <div class="row"><strong>{m[0]}</strong><button aria-label={t("Close|閉じる")} onClick={()=>dialog.current.close()}><I n="X"/></button></div>
  <div class="stage"><small>{t("Illustrative workflow|業務例")} · 0{active+1} / 06</small>
- <div class="rail">{chapters.map((c,k)=><button aria-label={stamp(k*12)+" "+t(c[0])} aria-pressed={active===k} onClick={()=>jump(k*12)}><I n={[m[1],"Files","Search","ShieldCheck","ChartColumn","Activity"][k]}/></button>)}</div>
+ <div class="rail" aria-label={t("Tour chapters|操作例の章")}>{chapters.map((c,k)=><button aria-label={stamp(k*12)+" "+t(c[0])} aria-pressed={active===k} onClick={()=>jump(k*12)}><I n={[m[1],"Files","Search","ShieldCheck","ChartColumn","Activity"][k]}/><span aria-hidden="true">0{k+1}</span></button>)}</div>
  <h2>{t(chapters[active][0])}</h2><p aria-live="polite">{t(chapters[active][1])}</p></div>
  <div class="transport"><button onClick={()=>{if(time===72)seek(0);play(!playing)}}>{t(playing?"Pause|一時停止":time===72?"Replay|再生し直す":"Play|再生")}</button>
  <input aria-label={t("Playback position|再生位置")} type="range" min="0" max="72" value={time} onInput={e=>jump(+e.currentTarget.value)}/><span>{stamp(time)}</span></div>
@@ -998,11 +1006,11 @@ function Directory(){
 function PartnerDesk(){
  const [available,enable]=state(false);
  effect(()=>{fetch("/api/request/").then(r=>r.json()).then(d=>enable(d.live===false)).catch(()=>{})},[]);
- const [receipt,set]=state(""),[error,fail]=state(false),[busy,lock]=state(false),id=ref();
+ const [receipt,set]=state(""),[error,fail]=state(false),[busy,lock]=state(false),id=ref(),sending=ref(false);
  async function send(e){
    e.preventDefault();
-   if(busy)return;
-   lock(true);fail(false);
+   if(sending.current)return;
+   sending.current=true;lock(true);fail(false);
    const topic=e.currentTarget.elements.topic.value;
    id.current ||= crypto.randomUUID();
    try{
@@ -1010,7 +1018,7 @@ function PartnerDesk(){
      const result=await res.json();
      if(!res.ok||!result.reference)throw Error();
      set(result.reference);
-   }catch{fail(true)}finally{lock(false)}
+   }catch{fail(true)}finally{sending.current=false;lock(false)}
  }
  if(!available)return null;
  return <form class="partnerDesk" onSubmit={send}>
@@ -1035,6 +1043,23 @@ function CaseView({i}){
  {i===13&&step===2&&<List paths={[prod(4),prod(9)]}/>}</div>
  <button class="line" onClick={()=>pick((step+1)%3)}>{t(step===2?"Start again|最初から":"Next step|次へ")}<I/></button></div>
 }
+function DomainScenario({d,i}) {
+ const [step,setStep]=state(0);
+ const names=["Report / question|報告・照会","Next action|次の対応","Human review|担当者の確認"];
+ return <div class="domainScenario">
+   <div class="scenarioHeading"><I n={D[d][1]} size={26}/><div><small>{t("Synthetic scenario|架空事例")}</small><strong>{t(D[d][2])}</strong></div><span class="statusPill">{t("Illustrative|例示")}</span></div>
+   <div class="scenarioSteps">{names.map((label,k)=><button type="button" aria-pressed={step===k} onClick={()=>setStep(k)}><span>0{k+1}</span>{t(label)}</button>)}</div>
+   <div class="scenarioBody" aria-live="polite"><small>{t(names[step])}</small><h3>{t(scenarios[d][step])}</h3></div>
+   <div class="scenarioFoot"><span>{t("Proposed starting module|候補モジュール")}</span><A p={prod(i)} c="line" icon="ArrowUpRight">{M[i][0]}</A></div>
+ </div>;
+}
+function MarketAvailability({i}) {
+ const [market,choose]=state("");
+ return <div class="market marketCard"><div><small>{t("Availability checkpoint|提供状況の確認")}</small><h3>{t("Confirm your market|対象地域を確認")}</h3><p>{t("Product availability, configuration and intended use require confirmation. No release or regional entitlement is implied.|製品の提供状況、構成、用途は確認が必要です。提供を保証するものではありません。")}</p></div>
+ <label>{t("Market|対象地域")}<select value={market} onChange={e=>choose(e.currentTarget.value)}><option value="">{t("Choose a market|地域を選択")}</option>{[["JP","Japan|日本"],["US","United States|米国"],["IN","India|インド"],["EU","Europe|欧州"],["OTHER","Other|その他"]].map(([key,label])=><option value={key}>{t(label)}</option>)}</select></label>
+ <p role="status">{market?t("Availability not verified for the selected market. Ask the product team.|選択した地域の提供状況は未確認です。製品担当者にご確認ください。"):t("Select a market to prepare a contextual inquiry.|地域を選択して問い合わせを準備できます。")}</p>
+ <A c="btn" icon={arrow} p="request-a-demo" href={url("request-a-demo")+"?product="+i+(dx>=0?"&domain="+dx:"")+(["JP","US","IN"].includes(market)?"&country="+market:"")}>{name("request-a-demo")}</A></div>;
+}
 function Detail() {
   let m = idx >= 0 ? M[idx] : D[dx],
     i = idx >= 0 ? idx : m[5],
@@ -1058,7 +1083,7 @@ function Detail() {
           <div class="tourActions">{demo()}{idx>=0&&<Tour i={i}/>}</div>
         </div>
         <div class="productDemo">
-          <CaseView i={i} />
+          {dx>=0?<DomainScenario d={dx} i={i}/>:<CaseView i={i} />}
           <small>
             {t("Illustrative interface · Sample data|画面例・サンプルデータ")}
           </small>
@@ -1090,7 +1115,7 @@ function Detail() {
           </div>
           <div>
             {dx>=0 && <div class="domainContext"><small>{t("Domain scenario · fictional|領域の架空事例")}</small><br/><strong>{t("Proposed starting product|推奨製品")} · {M[i][0]}</strong></div>}
-            <Workflow lines={dx>=0?M[i].slice(4,7):workflows[i].slice(0,3)} />
+            <Workflow lines={dx>=0?scenarios[dx]:workflows[i].slice(0,3)} />
           </div>
         </div>
       </div>
@@ -1104,8 +1129,7 @@ function Detail() {
         </h2>
         {dx >= 0 && <p>{t(M[i][3])}</p>}
         <List paths={next.map(prod)} />
-        {dx>=0 && <div class="market"><strong>{t("Regional availability|地域別の提供状況")}</strong>
-          <p>{t("This example illustrates a possible workflow. Confirm local availability and approved use with the product team. No future release is promised.|業務例です。提供地域と利用条件は製品担当者にご確認ください。将来の提供は未定です。")}</p>{demo()}</div>}
+        {dx>=0 && <MarketAvailability i={i}/>}
         {idx>=0&&<details class="evidence"><summary>{t("How to evaluate this workflow|業務の評価方法")}</summary>
          <p>{t(m[4])} {t(m[5])} {t(m[6])}</p>
          <p>{t("Measure|評価指標")} · {t(workflows[i][3])}</p>
@@ -1366,6 +1390,20 @@ function Library() {
     </div>
   );
 }
+function SessionTiming({r,now}) {
+ const [localeTime,setTime]=state("");
+ const session=r[10];
+ effect(()=>{
+   if(!session)return;
+   try{setTime(new Intl.DateTimeFormat(ja?"ja-JP":"en-US",{dateStyle:"medium",timeStyle:"short"}).format(new Date(session.start)))}catch{}
+ },[]);
+ if(!session)return null;
+ const mode=sessionMode(r,now);
+ return <div class="sessionTiming"><I n="Clock" size={24}/><div><small>{t("Reviewed session schedule|確認済みの日程")}</small>
+ <strong>{session.start.slice(0,16).replace("T"," ")} UTC</strong>{localeTime&&<span>{t("Your local time|現地時間")} · {localeTime}</span>}
+ <span>{t("Speaker|講師")} · {session.speaker}</span>
+ <span>{t(mode==="register"?"Registration open|受付中":mode==="replay"?"Sample replay available|参考録画あり":"Registration closed|受付終了")}</span></div></div>;
+}
 function Article() {
   const r = resource, now=useClock();
   const related=R.find(x=>r[0]==="insights"&&x!==r&&x[0]==="insights")||R.find(x=>x!==r&&(x[4]===r[4]||x[5]===r[5])) || R.find(x=>x!==r);
@@ -1378,8 +1416,7 @@ function Article() {
           {r[3]} · {name(r[0])}
         </small>
         <p>{t(r[7])}</p>
-
-
+        <SessionTiming r={r} now={now}/>
       </div>
       {r[1] === "signal-detection" || sessionMode(r,now)==="replay" ? (
         <Media kind="signal" />
@@ -1397,6 +1434,7 @@ function Article() {
         />
       )}
       <div class="storyLinks">
+        <div class="sourceNote">{t("Reference content. Dates, permissions and claims should be confirmed with the source owner before corporate publication.|参考情報です。公開前に日付、権利、記載内容を提供元に確認してください。")}</div>
         {r[1]==="migration"&&<div class="market"><strong>{t("Migration scope|移行範囲")}</strong><p>{t("Legacy case management to the RxLogix platform. The publication date does not establish the rollout period or a measured improvement.|既存の症例管理からRxLogixへの移行事例です。掲載日は導入期間や効果を示すものではありません。")}</p></div>}
         {r[0]==="insights" && <p class="byline">{t("Illustrative editorial note · RxLogix website concept team|編集例・ウェブサイト提案チーム")}</p>}
         {r[0]==="publications" && <p class="byline">{t("Plain text file · UTF-8 · less than 1 KB|テキスト・UTF-8・1 KB未満")}</p>}
@@ -1522,6 +1560,7 @@ function Demo() {
     [live, mode] = state(false),
     [id, idSet] = state(""),
     [receipt, setReceipt] = state(""),
+    [testRoute, setTestRoute] = state(""),
     [product, choose] = state(""),
     [country, select] = state(""),
     form = ref(), submitting = ref(false);
@@ -1535,6 +1574,7 @@ function Demo() {
   useLayoutEffect(() => {
     if (path === "confirmation") {
       setReceipt(sessionStorage.rxReceipt || "");
+      setTestRoute(sessionStorage.rxTestRoute || "");
       return;
     }
     const d=readDraft();
@@ -1543,9 +1583,10 @@ function Demo() {
     const nextId=compatible ? d.id : newId();
     const chosen=initial || (compatible && M[d.product] ? d.product : "");
     choose(chosen);
-    if(compatible && d.country) select(d.country);
+    const market=regions.includes(param("country"))?param("country"):"";
+    if(compatible && d.country) select(d.country); else if(market) select(market);
     idSet(nextId);
-    writeDraft({id:nextId,product:chosen,country:compatible?d.country:"",domain:param("domain")});
+    writeDraft({id:nextId,product:chosen,country:compatible?d.country:market,domain:param("domain")});
     track("demo_start");
     fetch("/api/request/")
       .then((r) => r.json())
@@ -1565,6 +1606,7 @@ function Demo() {
             : t("No recent request|最近の依頼はありません")}
         </h1>
         <p>{receipt}</p>
+        {receipt.startsWith("TEST") && testRoute && <div class="receiptRoute"><I n="CircleCheck" size={25}/><div><strong>{t("Test routing result|テスト振り分け結果")} · {testRoute}</strong><p>{t("Synthetic route only. No Salesforce or sales-team delivery was made.|テスト用の振り分けです。Salesforceや営業部門への送信は行われません。")}</p></div></div>}
         <p>
           {receipt &&
             t(
@@ -1604,7 +1646,7 @@ function Demo() {
     try {
       const source = document.referrer && new URL(document.referrer),
         campaign =
-          localStorage.rxConsent === "yes"
+          analyticsAllowed(localStorage)
             ? JSON.parse(sessionStorage.rxCampaign || "{}")
             : {};
       let res = await fetch("/api/request/", {
@@ -1622,7 +1664,8 @@ function Demo() {
           id: requestId,
           domain: param("domain"),
           locale: ja ? "ja" : "en",
-          source: localStorage.rxConsent==="yes" && source?.origin === location.origin ? source.pathname : "",
+          source: analyticsAllowed(localStorage) && source?.origin === location.origin ? source.pathname : "",
+          analyticsConsent: analyticsAllowed(localStorage),
           campaign,
         }),
       });
@@ -1638,6 +1681,7 @@ function Demo() {
           JSON.stringify({ reference: out.reference, product: data.product }),
         );
       sessionStorage.rxReceipt = out.reference;
+      if(!live && ["JP","US","IN","fallback"].includes(out.territory))sessionStorage.rxTestRoute=out.territory;else sessionStorage.removeItem("rxTestRoute");
       sessionStorage.removeItem(draftKey);
       track("demo_submit");
       location.assign(url("confirmation"));
@@ -1968,7 +2012,10 @@ const jobs = [
 function Other() {
   const updateFilter=useFilter("module"),city=useFilter("city"),area = useFilter("area"),
     [consent, set] = state("");
-  effect(() => set(localStorage.rxConsent || "no"), []);
+  effect(() => {
+    const sync=()=>{const allowed=analyticsAllowed(localStorage);set(allowed?"yes":"no");if(!allowed)clearTracking(sessionStorage,window.dataLayer)};
+    sync();window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);
+  }, []);
   const updates = R.filter(r=>r[0]==="news"||r[1]==="reporting").sort((a,b)=>b[3].localeCompare(a[3]));
   let entry = info[path],
     arr = path === "locations" ? locations : jobs,
@@ -1996,6 +2043,7 @@ function Other() {
         )}
         {path === "privacy" && (
           <>
+            <small class="sourceNote">{t("Preview preference expires after 180 days. Corporate regional wording and retention require Privacy approval.|提案サイトの設定は180日で失効します。地域別の法的文言と保存期間は確認が必要です。")}</small>
             <p id="choices" tabindex="-1" role="status">
               {t(
                 consent === "yes"
@@ -2008,12 +2056,9 @@ function Other() {
                 <button
                   class="btn"
                   onClick={() => {
-                    localStorage.rxConsent = k;
-                    set(k);
-                    if (k === "no") {
-                      delete sessionStorage.rxCampaign;
-                      window.dataLayer = [];
-                    }
+                    const allowed=rememberChoice(localStorage,k);
+                    set(allowed?"yes":"no");
+                    if (!allowed) clearTracking(sessionStorage,window.dataLayer);
                   }}
                 >
                   {t(
@@ -2048,31 +2093,34 @@ function Other() {
           ))}
         {["ownership-costs", "roi"].includes(path) && <Calculator />}
         {path === "contact" && (
-          <div class="list">
-            {external("mailto:sales@rxlogix.com", "Sales|営業")}
-            {external("cloud-operations/support-help-desk", "Support|サポート")}
-            {["careers", "partners", "safety-reporting", "locations"].map(
-              (p) => (
-                <A p={p} icon={arrow} />
-              ),
-            )}
+          <div class="contactRoutes">
+          {[
+            ["Request a demonstration|デモを依頼","Discuss software and evaluation.|製品と評価について相談。","request-a-demo","Play"],
+            ["Customer support|サポート","Use the official help desk.|公式サポート窓口。","cloud-operations/support-help-desk","MessagesSquare",true],
+            ["Careers|採用","Find current opportunities.|採用情報を見る。","careers","Files"],
+            ["Partnerships|提携","Explore the partner inquiry route.|提携の問い合わせ。","partners","Handshake"],
+            ["Safety reporting|安全性報告","Use the authorized safety channel, not a marketing form.|営業フォームではなく公式の安全性窓口へ。","safety-reporting","ShieldCheck"],
+            ["Office directory|拠点一覧","Find the official regional contact.|地域の公式窓口を確認。","locations","Globe"]
+          ].map(([title,body,p,icon,isExternal])=><article class="contactRoute"><I n={icon} size={25}/><div><h3>{t(title)}</h3><p>{t(body)}</p>{isExternal?external(p,"Official help desk|公式窓口"):link(p,({"request-a-demo":"Open demo form|デモフォーム","careers":"Explore careers|採用情報","partners":"Explore partnerships|提携情報","safety-reporting":"Read safety reporting guidance|安全性報告の案内","locations":"Find an office|拠点を探す"})[p])}{p==="request-a-demo"&&external("mailto:sales@rxlogix.com","Official sales contact|公式営業窓口")}</div></article>)}
           </div>
         )}
         {path === "404" && <List paths={["", "site-search", "contact"]} />}
         {path === "company" && <><List paths={company.slice(1)} />
           <h3>{t("Company milestones|主な出来事")}</h3><Articles items={R.filter(r=>r[0]==="news"||r[0]==="case-studies").sort((a,b)=>b[3].localeCompare(a[3]))}/></>}
+        {path==="regulatory-adoption"&&<div class="trustPreview"><I n="ShieldCheck" size={28}/><div><h3>{t("No endorsement implied|推奨を意味しません")}</h3><p>{t("No regulator logos, names or certification claims are published without dated permissions and scope.|日付付きの許可および適用範囲がない規制当局のロゴ・名称・認証主張は掲載しません。")}</p>{link("trust","Review evidence requirements|根拠の要件")}</div></div>}
         {path==="why-rxlogix"&&<List paths={["platform/architecture",...(study?[article(study)]:[]),"regulatory-adoption","innovation"]}/>}
         {path === "innovation" && <><Filter label="Product|製品" pair={updateFilter} items={productOptions.filter(([i])=>[4,9,11].includes(i))}/>
           <Articles items={updates.filter(r=>!updateFilter[0]||r[4]==updateFilter[0]||r[1]==="analytics"&&updateFilter[0]==="9")}/></>}
-        {path==="trust"&&<><div class="verify">{[["Hosting & access|ホスティングとアクセス","Confirm data regions, retention, access roles and recovery targets with the hosting team.|データ所在地、保持期間、権限と復旧目標を確認します。"],["Integration & migration|統合と移行","Ask for the interface inventory and checks that reconcile imported cases with source totals.|移行前後の症例数の照合方法を確認します。"],["Validation evidence|検証の根拠","Request the current validation package, release scope, change history and dated security evidence.|最新の検証資料、対象範囲、変更履歴と日付付きの証拠を依頼します。"]].map(([a,b])=><details><summary>{t(a)}</summary><p>{t(b)}</p></details>)}</div><List paths={["privacy","contact","regulatory-adoption"]}/></>}
+        {path==="trust"&&<><div class="trustPreview"><I n="ShieldCheck" size={32}/><div><h3>{t("Evidence review, not certification|認証ではなく根拠確認")}</h3><p>{t("Current certificates and restricted documentation must be supplied by the authorized team. This preview publishes no private material.|現行の認証資料と制限資料は担当者から提供されます。この提案サイトには非公開資料を掲載しません。")}</p>{link("contact","Contact the appropriate team|担当窓口へ")}</div></div><div class="verify">{[["Hosting & access|ホスティングとアクセス","Confirm data regions, retention, access roles and recovery targets with the hosting team.|データ所在地、保持期間、権限と復旧目標を確認します。"],["Integration & migration|統合と移行","Ask for the interface inventory and checks that reconcile imported cases with source totals.|移行前後の症例数の照合方法を確認します。"],["Validation evidence|検証の根拠","Request the current validation package, release scope, change history and dated security evidence.|最新の検証資料、対象範囲、変更履歴と日付付きの証拠を依頼します。"]].map(([a,b])=><details><summary>{t(a)}</summary><p>{t(b)}</p></details>)}</div><List paths={["privacy","contact","regulatory-adoption"]}/></>}
         {value.includes(path) && (
           <List paths={value.filter((x) => x !== path).concat("webinars")} />
         )}
       </div>
-      {path === "leadership" && <Directory/>}
+      {path === "leadership" && <><p class="directoryNote">{t("Profiles link to official biographies; portraits and current roles require confirmation.|公式略歴へのリンクです。写真と役職は確認が必要です。")}</p><Directory/></>}
       {path === "partners" && <PartnerDesk/>}
       {["careers", "locations"].includes(path) && (
         <>
+          <p class="directoryNote">{t("Reference listings, not verified current vacancies or office availability. Confirm with the official directory before relying on them.|参考情報です。求人や拠点の現状は公式一覧でご確認ください。")}</p>
           <div class="filters">
             <Filter
               label={
@@ -2199,8 +2247,10 @@ if (typeof document !== "undefined") {
     app(p, document.documentElement.lang === "ja"),
     document.getElementById("app"),
   );
+  if(!analyticsAllowed(localStorage)) clearTracking(sessionStorage,window.dataLayer);
+  window.addEventListener("storage",e=>{if(e.key==="rxConsent"||e.key==="rxConsentAt"||e.key===null)if(!analyticsAllowed(localStorage))clearTracking(sessionStorage,window.dataLayer)});
   if (idx >= 0) track("product_view");
-  if (localStorage.rxConsent === "yes") {
+  if (analyticsAllowed(localStorage)) {
     const values = Object.fromEntries(
       [...new URLSearchParams(location.search)].filter(
         ([k, v]) =>

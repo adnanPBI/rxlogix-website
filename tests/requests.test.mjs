@@ -102,3 +102,23 @@ test("strict country, canonical request ID and changed-payload replay guard",asy
   await assert.rejects(()=>store(mutated,false),e=>e.code==="IDEMPOTENCY_CONFLICT");
   assert.equal(status(a.reference).state,"test");
 });
+test("optional marketing attribution is independently gated by analytics preference",()=>{
+ const d={...sample,live:true,source:"/platform/",campaign:{utm_source:"example",utm_term:5,email:"no"}};
+ assert.deepEqual(parse(d,true).campaign,{});assert.equal(parse(d,true).source,"");
+ const row=parse({...d,analyticsConsent:true},true);
+ assert.deepEqual(row.campaign,{utm_source:"example"});assert.equal(row.source,"/platform/");
+});
+test("demonstrator routing preserves only non-identifying context and uses shared route rules",async()=>{
+ const {territoryFor}=await import("../lib/routing.js");
+ const id=randomUUID(),a=parse({...sample,id,locale:"ja",domain:"7"},false);
+ assert.equal(a.country,"IN");assert.equal(a.domain,"medication-errors");assert.equal(territoryFor(a),"JP");assert(!("email" in a));
+ assert.equal(territoryFor({locale:"en",country:"US"}),"US");
+ assert.equal(territoryFor({locale:"en",country:"DE"}),"fallback");
+ await store(a,false);await assert.rejects(()=>store(parse({...sample,id,locale:"ja",domain:"6"},false),false),e=>e.code==="IDEMPOTENCY_CONFLICT");
+});
+test("old test receipt remains retryable without fabricating newly introduced routing metadata",async()=>{
+ const id=randomUUID(),incoming=parse({...sample,id},false),{country,domain,...old}=incoming;
+ await store(old,false);
+ assert.equal(await store(incoming,false),"test-legacy");
+ await assert.rejects(()=>store(parse({...sample,id,product:"4"},false),false),e=>e.code==="IDEMPOTENCY_CONFLICT");
+});

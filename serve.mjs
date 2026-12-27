@@ -1,8 +1,11 @@
 import { createServer } from "node:http";
+import { readFileSync } from "node:fs";
 import { readFile, stat } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { flush } from "./lib/store.js";
 import { gzipSync } from "node:zlib";
+const migration=JSON.parse(readFileSync(".redirect-map.json","utf8"));
+const kept=new Set(migration.keep);
 const port = Number(process.env.PORT || 4173);
 setInterval(
   () => flush().catch(() => console.error("Delivery queue error")),
@@ -73,6 +76,11 @@ createServer(async (req, res) => {
     return;
   }
   if (!["GET", "HEAD"].includes(req.method)) return res.writeHead(405).end();
+  const target=Object.hasOwn(migration.aliases,p)?migration.aliases[p]:!p.endsWith("/")&&kept.has(p+"/")?p+"/":null;
+  if(target) {
+    const query=new URL(req.url,"http://localhost").search;
+    res.setHeader("Location",target+query);return res.writeHead(308).end();
+  }
   let file = resolve("dist", "." + p + (extname(p) ? "" : "/index.html"));
   if (!file.startsWith(resolve("dist") + "/")) return res.writeHead(403).end();
   try {

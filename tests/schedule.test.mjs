@@ -38,3 +38,8 @@ test('a newer announcement replaces its predecessor only after publication',()=>
    assert.equal(featured([latest,old].filter(r=>visible(r,{status:"published"},clock)),clock)[0],expected);
  }
 });
+test("reviewed session rejects impossible calendar dates rather than silently normalizing",()=>{
+ const f=new URLSearchParams({starts:"2027-02-30T11:00",ends:"2027-03-04T12:00",registration:"https://rxlogix.com/test/",slug:"safe-session",speaker:"Example",domain:"0",product:"9"});
+ assert.equal(sessionDraft(f),null);
+ f.set("starts","2027-02-28T11:00");assert(sessionDraft(f));
+});
