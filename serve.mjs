@@ -53,11 +53,12 @@ createServer(async (req, res) => {
   } catch {
     return res.writeHead(400).end();
   }
+  if (process.env.RENDER==="true") res.setHeader("Strict-Transport-Security","max-age=31536000");
   if (p === "/healthz") {
     try { await stat("dist/index.html"); return res.writeHead(200).end("OK"); }
     catch { return res.writeHead(503).end("Build unavailable"); }
   }
-  if (p === "/api/request/" || p === "/api/request") {
+  if (p === "/api/partner/" || p === "/api/request/" || p === "/api/request") {
     try {
       let raw = "";
       for await (const b of req) {
@@ -65,7 +66,7 @@ createServer(async (req, res) => {
         if (raw.length > 5000) throw Error();
       }
       req.body = raw ? JSON.parse(raw) : {};
-      await request(req, res);
+      await request(req, res, p==="/api/partner/");
     } catch {
       res.writeHead(400).end();
     }

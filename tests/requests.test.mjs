@@ -63,6 +63,7 @@ test("mocked Salesforce failure, alert, retry and deduplication", async () => {
     if (String(url).includes("token"))
       return Response.json({ access_token: "mock" });
     if (String(url).includes("alert")) {
+      assert.equal(JSON.parse(o.body).reference, record.reference);
       alerts++;
       return Response.json({});
     }
@@ -70,6 +71,8 @@ test("mocked Salesforce failure, alert, retry and deduplication", async () => {
     assert.equal(data.territory, "JP");
     assert.equal(data.preserveOwner, true);
     assert.equal(data.reference, record.reference);
+    assert.equal(data.received, record.received);
+    assert.equal(o.headers["Idempotency-Key"],record.reference);
     assert.equal(data.domain, "human-health");
     if (++calls === 1) throw Error("simulated failure");
     return Response.json({ reference: record.reference });

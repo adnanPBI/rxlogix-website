@@ -66,3 +66,13 @@ touch events and inline validation without submitting a form.
 Keep resource rows in their original order for editorial revision IDs. Add the route to src/schedule.json only after review. Set status to published, with optional ISO timestamps from (inclusive) and until (exclusive). A missing record hides that route. Rebuild and redeploy at each release or withdrawal. This is a public demo repository. Never store confidential drafts here.
 
 Event rows use an exclusive local cutoff with UTC offset at index 9. Replace date-only end-of-day assumptions with organizer-confirmed closing times when available. Open browser tabs update event lists and registration labels every 15 seconds. Regenerate static HTML after an event for visitors without JavaScript.
+
+## Release QA and new editorial controls
+
+Select Webinars / Create or revise a session in the local editor. Use a stable slug, bilingual name, speaker, UTC dates, product, domain, evidence and official registration link. Save, review the preview, submit and have the reviewer approve. Reuse the slug for revisions. Restore republishes a previous revision. Test replay is limited to the illustrative PV Signal recording. Leave replay empty for other sessions until an approved recording is integrated. Verify official registration and cutoff times before publishing.
+
+Product tours are 72-second silent guided examples with six timed text panels and a transcript. They use synthetic data. Profiles use initials and links to the corporate biography pages. Set the fourth element of a profile or job to false to withdraw it on the next build. Verify all external destinations, permissions, roles and availability before corporate publication.
+
+The partner test form is enabled only in preview mode. It records a topic code, language, receipt and time in the separate partner_tests table. It cannot contact a partner representative. The preview database is ephemeral. Keep it out of production.
+
+Run tests/release.py and tests/coverage.py with Python Playwright, BROWSER and AXE as in the other browser checks. Run tests/editor.py on a disposable clean checkout with Python requests. Run tests/inventory.py to generate the internal migration inventory. For full 4G coverage set ALL_ROUTES=1 and run tests/performance.py. Optional parallel runs use distinct zero-based PERF_WORKER values and one shared PERF_WORKERS count. Use tests/live.py only against an authorized test instance. For a release outage pause changes, check the last known good deploy in Render, roll back, verify health and key paths, preserve any queued records and notify the assigned service owner before reopening live intake.

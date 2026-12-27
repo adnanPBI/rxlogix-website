@@ -356,11 +356,23 @@ export const resources = [
     "2026-11-12T00:00:00+01:00",
   ],
 ];
+resources.push(["insights","reporting-window","Which cases belong in the report?|報告対象の症例をどう選ぶか","2026-12-23",4,5,
+ "Reporting methods|報告手順","Record the date range and inclusion rules. Repeat the query with the same filters before comparing two reporting periods.|期間と対象条件を記録します。期間を比較する前に、同じ条件で再度検索してください。"]);
 export const article = (r) => r[0] + "/" + r[1];
 for (const [key, copy] of Object.entries(published)) {
   const [kind, i, j] = key.split(".");
   const rows = { modules, domains, resources }[kind];
   if (rows?.[i]?.[j] && typeof copy === "string") rows[i][j] = copy;
+}
+for (const [key,entry] of Object.entries(published)) {
+  if(!key.startsWith("session.")) continue;
+  const {slug,title,speaker,start,end,product,domain,link}=entry;
+  const time=start.slice(11,16)+" UTC";
+  const row=["webinars",slug,title,start.slice(0,10),product,domain,
+    speaker+" · "+time+"|"+speaker+" · "+time,
+    modules[product][3],link,end,entry];
+  resources.push(row);
+  schedule[article(row)]={status:"published",from:"2000-01-01"};
 }
 // Capture the most recent catalog transition so builds stay reproducible between releases.
 export const builtAt = typeof BUILD_TIME === "number" ? BUILD_TIME :

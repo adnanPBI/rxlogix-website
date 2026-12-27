@@ -12,10 +12,12 @@ let source=fs.readFileSync('src/app.jsx','utf8').split('if (typeof document !== 
  .replace('location.assign(url("confirmation"))','location.hash=url("confirmation")')
  .replace('onClick={(e) => (e.currentTarget.search = offlineRoute().search)}','onClick={e=>e.currentTarget.setAttribute("href",e.currentTarget.getAttribute("href").split("?")[0]+offlineRoute().search)}')
  .replaceAll('fetch("/api/request/"','testRequest("/api/request/"')
+ .replaceAll('fetch("/api/partner/"','testRequest("/api/partner/"')
 source+=`
 import {options} from 'preact'
 const offlineRoute=()=>new URL(location.hash.slice(1)||'/',"https://offline.invalid")
 async function testRequest(_,req){
+ if(_==="/api/partner/")return Response.json({reference:"PARTNER-TEST-OFFLINE-"+JSON.parse(req.body).id.slice(0,8)})
  if(!req)return Response.json({live:false})
  return Response.json({reference:"TEST-OFFLINE-"+JSON.parse(req.body).id.slice(0,8),storage:"browser"})
 }

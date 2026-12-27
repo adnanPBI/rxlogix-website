@@ -1,7 +1,7 @@
 import regions from "../src/regions.json" with { type: "json" };
 import { modules, domains } from "../src/data.js";
 import { createHash } from "node:crypto";
-import { store, ready } from "../lib/store.js";
+import { store, ready, partnerTest } from "../lib/store.js";
 const rate = new Map();
 export function parse(data, live) {
   const d = data || {};
@@ -52,7 +52,7 @@ export function parse(data, live) {
   }
   return out;
 }
-export default async function request(req, res) {
+export default async function request(req, res, partner=false) {
   const live = process.env.LIVE_LEADS === "yes" && ready();
   const send = (status, data) => {
     res.setHeader("Cache-Control", "no-store");
@@ -60,6 +60,7 @@ export default async function request(req, res) {
     res.statusCode = status;
     res.end(JSON.stringify(data));
   };
+  if (partner && live) return send(404, {});
   if (req.method === "GET") return send(200, { live });
   if (
     req.method !== "POST" ||
@@ -78,6 +79,15 @@ export default async function request(req, res) {
   rate.set(ip, bucket);
   if (++bucket.n > 30) return send(429, {});
   if (Number(req.headers["content-length"]) > 5000) return send(413, {});
+  if(partner){
+    const {id,topic,locale}=req.body||{};
+    if(typeof id!=="string"||!(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(id))||
+       !["0","1","2"].includes(topic)||!["en","ja"].includes(locale))return send(422,{});
+    try{
+      const reference=partnerTest({id,topic,locale});
+      return reference?send(200,{reference}):send(409,{});
+    }catch{return send(503,{})}
+  }
   let record = parse(req.body, live);
   if (!record) return send(422, {});
   try {

@@ -34,4 +34,6 @@ test("HTTP: readiness, content security, warm delivery, media ranges and test re
  assert.equal((await post({...sample,product:"4"})).status,409);
  assert.equal((await post({...sample,country:"ZZ"})).status,422);
  assert.equal((await post({...sample,id:"invalid"})).status,422);
+ for(let n=5;n<30;n++)assert.equal((await post(sample)).status,200);
+ assert.equal((await post(sample)).status,429);
 });

@@ -1,3 +1,4 @@
+import {sessionDraft} from "./src/sessions.js";
 import { createServer } from "node:http";
 import {
   readFileSync,
@@ -48,6 +49,7 @@ for (const [kind, rows, cols] of [
     }),
   );
 }
+fields.webinar={title:"Webinars / Create or revise a session",copy:"New webinar|新しいウェビナー"};
 const clean = (s) =>
   String(s)
     .replaceAll("&", "&amp;")
@@ -62,7 +64,10 @@ function publish() {
   if (!due.length) return;
   const old = load(target),
     next = { ...old };
-  for (const v of due) next[v.key] = v.copy;
+  for (const v of due) {
+    if (v.session) next["session."+v.session.slug]={...v.session,title:v.copy};
+    else next[v.key]=v.copy;
+  }
   write(target, next);
   const build = () =>
     spawnSync(process.execPath, ["build.mjs"], { stdio: "inherit" }).status ===
@@ -124,7 +129,12 @@ createServer(async (req, res) => {
         return res
           .writeHead(422)
           .end("Use both languages, plain text and up to 30 English words.");
+      const session=k==="webinar" ? sessionDraft(post) : null;
+      if (k==="webinar" && (!session || !post.get("source")?.trim() ||
+        resources.some(r=>r[0]==="webinars"&&r[1]===session.slug&&!r[10])))
+        return res.writeHead(422).end("Use a unique session slug, valid dates and an official HTTPS registration URL.");
       history.push({
+        session,
         key: k,
         id: randomUUID(),
         copy: a + "|" + b,
@@ -173,6 +183,17 @@ createServer(async (req, res) => {
     publish();
     return res.writeHead(303, { Location: "/?key=" + k }).end();
   }
+  const sessionForm=k==="webinar" ? `
+    <fieldset><legend>Webinar preview and publication</legend>
+    <label>Session slug (reuse to revise) <input required name=slug pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>
+    <label>Speaker <input required name=speaker></label>
+    <label>Start UTC <input type=datetime-local name=starts required></label>
+    <label>Close registration UTC <input type=datetime-local name=ends required></label>
+    <label>Registration on rxlogix.com <input type=url name=registration required></label>
+    <label>Product <select name=product>${modules.map((m,i)=>'<option value="'+i+'">'+clean(m[0])+'</option>').join("")}</select></label>
+    <label>Domain <select name=domain>${domains.map((d,i)=>'<option value="'+i+'">'+clean(d[2].split("|")[0])+'</option>').join("")}</select></label>
+    <label>After close <select name=replay><option value="">No replay yet</option><option value=signal>Illustrative signal recording with captions</option></select></label>
+    </fieldset>` : "";
   const field = fields[k],
     [en, ja] = field.copy.split("|");
   res.setHeader("Content-Type", "text/html; charset=utf-8");
@@ -192,7 +213,7 @@ createServer(async (req, res) => {
       )
       .join(
         "",
-      )}</select> <button>Load field</button></form><section><b>Published copy</b><p>${clean(en)}</p><p lang=ja>${clean(ja)}</p></section>${role === "writer" ? "<form method=post>English · up to 30 words<textarea rows=3 required name=en>" + clean(en) + "</textarea>Japanese<textarea rows=3 required name=ja>" + clean(ja) + "</textarea>Evidence or notes <input name=source required> <button name=act value=draft>Save draft</button></form>" : ""}<h2>Version history</h2>${history
+      )}</select> <button>Load field</button></form><section><b>Published copy</b><p>${clean(en)}</p><p lang=ja>${clean(ja)}</p></section>${role === "writer" ? "<form method=post>"+sessionForm+"English · up to 30 words<textarea rows=3 required name=en>" + clean(en) + "</textarea>Japanese<textarea rows=3 required name=ja>" + clean(ja) + "</textarea>Evidence or notes <input name=source required> <button name=act value=draft>Save draft</button></form>" : ""}<h2>Version history</h2>${history
       .filter((x) => x.key === k)
       .reverse()
       .map(
@@ -206,6 +227,7 @@ createServer(async (req, res) => {
           "</small><p>" +
           clean(v.copy).replace("|", "<br>") +
           "</p><p>" +
+          (v.session ? "<b>Preview</b> · "+clean(v.session.speaker+" · "+v.session.start+" – "+v.session.end+" · /webinars/"+v.session.slug+"/ · "+v.session.link+" · "+modules[v.session.product][0]+" · "+domains[v.session.domain][0]+(v.session.replay?" · Signal replay":""))+"<br>" : "")+
           clean(v.source) +
           '</p><form method=post><input type=hidden name=id value="' +
           v.id +

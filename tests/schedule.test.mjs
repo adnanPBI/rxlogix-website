@@ -18,3 +18,23 @@ test('time zone boundary closes booking and advances the next feature',()=>{
  assert.equal(featured([later,event],end)[0],later);
  assert.deepEqual(featured([event],end),[]);
 });
+import {sessionMode,sessionDraft} from '../src/sessions.js';
+test('reviewed webinar closes registration at cutoff and only a selected replay appears',()=>{
+ const form=new URLSearchParams({starts:'2027-01-01T11:00',ends:'2027-01-01T12:00',registration:'https://rxlogix.com/test/',slug:'safe-session',speaker:'Example',domain:'0',product:'9'});
+ const session=sessionDraft(form);
+ const row=['webinars',session.slug, '', '',9,0,'','',session.link,session.end,session];
+ const cutoff=Date.parse(session.end);
+ assert.equal(sessionMode(row,cutoff-1),'register');
+ assert.equal(sessionMode(row,cutoff),'ended');
+ session.replay=true;
+ assert.equal(sessionMode(row,cutoff),'replay');
+ form.set('registration','https://example.invalid/');
+ assert.equal(sessionDraft(form),null);
+});
+test('a newer announcement replaces its predecessor only after publication',()=>{
+ const old=['news','previous','','2026-12-01'],latest=['news','new','','2026-12-25'];
+ for(const [day,expected] of [['2026-12-24',old],['2026-12-26',latest]]){
+   const clock=Date.parse(day);
+   assert.equal(featured([latest,old].filter(r=>visible(r,{status:"published"},clock)),clock)[0],expected);
+ }
+});

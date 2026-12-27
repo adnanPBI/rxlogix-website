@@ -2,9 +2,14 @@
 This intentionally excludes Render instance startup and is not field measurement."""
 import os,subprocess, tempfile, time, statistics, json, pathlib, urllib.request
 from playwright.sync_api import sync_playwright
-base="http://127.0.0.1:4184"
-server=subprocess.Popen(["node","serve.mjs"],env={**os.environ,"PORT":"4184","DATA_DIR":tempfile.mkdtemp(prefix="rxperf-"),"LIVE_LEADS":"no","PUBLIC_INDEX":"no"},stdout=subprocess.DEVNULL)
+worker=int(os.getenv("PERF_WORKER","0"))
+count=int(os.getenv("PERF_WORKERS","1"))
+port=str(4310+worker)
+base="http://127.0.0.1:"+port
+server=subprocess.Popen(["node","serve.mjs"],env={**os.environ,"PORT":port,"DATA_DIR":tempfile.mkdtemp(prefix="rxperf-"),"LIVE_LEADS":"no","PUBLIC_INDEX":"no"},stdout=subprocess.DEVNULL)
 routes=["/","/platform/","/platform/architecture/","/platform/pv-signal/","/solutions/","/solutions/human-health/","/pvone-ai/governance/","/interact/","/webinars/signal-detection/","/company/","/ownership-costs/","/request-a-demo/","/site-search/","/ja/"]
+if os.getenv("ALL_ROUTES"):
+ routes=sorted("/"+str(f.relative_to("dist"))[:-10] for f in pathlib.Path("dist").rglob("index.html"))[worker::count]
 out=[]
 try:
  for _ in range(40):
@@ -32,4 +37,4 @@ try:
 finally:
  server.terminate();server.wait(timeout=10)
  pathlib.Path("qa").mkdir(exist_ok=True)
- pathlib.Path("qa/performance.json").write_text(json.dumps({"profile":{"download_bps":1600000,"upload_bps":750000,"latency_ms":150,"viewport":[390,844],"engine":"Chromium","host":"local running server; no Render startup"},"results":out},indent=2))
+ pathlib.Path("qa/performance.json" if count==1 else f"qa/speed{worker}.json").write_text(json.dumps({"profile":{"download_bps":1600000,"upload_bps":750000,"latency_ms":150,"viewport":[390,844],"engine":"Chromium","host":"local running server; no Render startup"},"results":out},indent=2))
