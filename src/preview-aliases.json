@@ -13,5 +13,9 @@
   "/category/careers/": "/careers/",
   "/category/news/": "/news/",
   "/category/case-study/": "/case-studies/",
-  "/category/request-a-demo/": "/request-a-demo/"
+  "/category/request-a-demo/": "/request-a-demo/",
+  "/rxlogix-pv-signal-pv-analytics-webinar/": "/webinars/signal-detection/",
+  "/rxlogix-pv-reports-analytics-webinar-2/": "/webinars/reporting/",
+  "/small-size-american-pharma-replaced-legacy-system-by-rxlogix-nextgen-safety-platform/": "/case-studies/migration/",
+  "/the-worlds-top-largest-most-valuable-and-strongest-pharmaceutical-healthcare-company-is-now-live-on-rxlogix-pv-signal-and-pv-analytics/": "/news/analytics/"
 }

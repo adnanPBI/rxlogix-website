@@ -8,7 +8,9 @@ def go(p,k):
  for delay in [2,5,12,20]:
   try:
    res=p.goto(base+k,timeout=65000)
-   if res.status==200:return
+   if res.status==200:
+    expect(p.locator('html')).to_have_attribute('data-hydrated','true',timeout=25000)
+    return
   except Exception:pass
   time.sleep(delay)
  raise RuntimeError('Unavailable '+k)
@@ -38,7 +40,11 @@ def matrix(p,w,touch):
  target=L('.drawer' if mobile else 'nav .panel')
  expect(target).to_be_visible()
  hit(target.locator('a[href="/platform/pv-signal/"]').first)
+ p.wait_for_url('**/platform/pv-signal/')
+ expect(p.locator('html')).to_have_attribute('data-hydrated','true',timeout=25000)
+ expect(L('.openTour')).to_be_enabled(timeout=20000)
  hit(L('.openTour'))
+ expect(L('.tour')).to_be_visible(timeout=20000)
  hit(L('.tourChoice button').last)
  L('.overviewVideo').evaluate('v=>v.play()')
  for _ in range(50):
@@ -91,7 +97,7 @@ with sync_playwright() as w:
    for width in [360,768,1024,1440]:
     p=b.new_page(has_touch=touch,is_mobile=touch,reduced_motion='reduce')
     try:matrix(p,width,touch)
-    except Exception as e:report('FAIL',width,str(e)[:200])
+    except Exception as e:report('FAIL',width,str(e)[:700])
     finally:p.close()
    b.close()
-  except Exception as e:report('Unavailable',channel,str(e)[:200])
+  except Exception as e:report('Unavailable',channel,str(e)[:700])

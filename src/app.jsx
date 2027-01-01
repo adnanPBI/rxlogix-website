@@ -964,7 +964,8 @@ function Workflow({ lines }) {
   );
 }
 function Tour({i}){
- const dialog=ref(), [time,seek]=state(0), [playing,play]=state(false);
+ const dialog=ref(), [time,seek]=state(0), [playing,play]=state(false), [ready,setReady]=state(false);
+ useLayoutEffect(()=>{setReady(true)},[]);
  const m=M[i], w=workflows[i];
  const chapters=chaptersFor(m,w);
  const video=ref(),[film,setFilm]=state(false);
@@ -987,7 +988,7 @@ function Tour({i}){
  function jump(s){play(false);seek(s)}
  const stamp=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
  return <>
- <button class="openTour" onClick={()=>{seek(0);dialog.current.showModal();play(!matchMedia("(prefers-reduced-motion: reduce)").matches)}}><I n="Play" size={16}/>{t("Guided example|操作例")} · 1:12</button>
+ <button class="openTour" disabled={!ready} onClick={()=>{seek(0);dialog.current.showModal();play(!matchMedia("(prefers-reduced-motion: reduce)").matches)}}><I n="Play" size={16}/>{t("Guided example|操作例")} · 1:12</button>
  <dialog class="tour" ref={dialog} aria-label={m[0]} onClose={()=>{play(false);setFilm(false)}}>
  <div class="row"><strong>{m[0]}</strong><button aria-label={t("Close|閉じる")} onClick={()=>dialog.current.close()}><I n="X"/></button></div>
  <div class="tourChoice">
@@ -2299,6 +2300,7 @@ if (typeof document !== "undefined") {
     app(p, document.documentElement.lang === "ja"),
     document.getElementById("app"),
   );
+  document.documentElement.dataset.hydrated="true";
   if(!analyticsAllowed(localStorage)) clearTracking(sessionStorage,window.dataLayer);
   window.addEventListener("storage",e=>{if(e.key==="rxConsent"||e.key==="rxConsentAt"||e.key===null)if(!analyticsAllowed(localStorage))clearTracking(sessionStorage,window.dataLayer)});
   if (idx >= 0) track("product_view");

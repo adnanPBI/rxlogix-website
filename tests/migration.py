@@ -7,6 +7,8 @@ from collections import Counter
 m=json.load(open('.redirect-map.json'))
 routes=set(m['keep']);aliases=m['aliases']
 old={urlsplit(loc.text).path for f in sys.argv[1:] for loc in parse(f).findall('{*}url/{*}loc') if urlsplit(loc.text).hostname=='rxlogix.com'}
+if not sys.argv[1:]:
+ old={r['Path'] for r in csv.DictReader(open('qa/migration.csv',encoding='utf-8-sig')) if r['Origin']=='Sitemap'}
 stats={r['path']:r for r in csv.DictReader(open(os.environ['STATS'],encoding='utf-8-sig'))} if os.getenv('STATS') else {}
 out=[];base='http://127.0.0.1:4288'
 proc=subprocess.Popen(['node','serve.mjs'],env=dict(os.environ,PORT='4288',DATA_DIR=tempfile.mkdtemp(),LIVE_LEADS='no'))
