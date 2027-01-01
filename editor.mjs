@@ -1,3 +1,4 @@
+import {publishableClaims} from "./src/claims.js";
 import {sessionDraft} from "./src/sessions.js";
 import { createServer } from "node:http";
 import {
@@ -56,28 +57,51 @@ const clean = (s) =>
     .replaceAll("<", "&lt;")
     .replaceAll(">", "&gt;")
     .replaceAll('"', "&quot;");
+fields.evidence={title:"Evidence / Create or revise a metric",copy:"|"};
+const evidenceFile=".editor/evidence.json";
+const evidenceKeys=["slug","source","scope","baseline","calculation","rights","expiry","value","unit"];
+function evidenceDraft(post,wording) {
+ const record=Object.fromEntries(evidenceKeys.map(k=>[k,post.get(k)?.trim()||""]));
+ if(!/^[a-z0-9-]{1,64}$/.test(record.slug)||Object.values(record).some(v=>!v||/[<>]/.test(v)||v.length>400))return null;
+ if(!/^https:\/\//.test(record.source)||!/^\d{4}-\d{2}-\d{2}$/.test(record.expiry))return null;
+ try{
+  if(new Date(record.expiry).toISOString().slice(0,10)!==record.expiry)return null;
+  const u=new URL(record.source);
+  if(u.search||u.hash||u.username||u.password)return null;
+ }catch{return null}
+ return {...record,wording,author:"writer"};
+}
 function publish() {
   const now = Date.now(),
     due = history
       .filter((v) => v.state === "scheduled" && v.when <= now)
       .sort((a, b) => a.when - b.when);
   if (!due.length) return;
+  const previous=existsSync(evidenceFile)?load(evidenceFile):{};
+  const approved={...previous};
   const old = load(target),
     next = { ...old };
   for (const v of due) {
-    if (v.session) next["session."+v.session.slug]={...v.session,title:v.copy};
+    if(v.evidence){
+      const claim={...v.evidence,status:"approved",reviewer:v.reviewer};
+      if(!publishableClaims([claim]).length){v.state="expired";continue}
+      approved[claim.slug]=claim;
+    }else if (v.session) next["session."+v.session.slug]={...v.session,title:v.copy};
     else next[v.key]=v.copy;
   }
+  write(evidenceFile,approved);
   write(target, next);
   const build = () =>
     spawnSync(process.execPath, ["build.mjs"], { stdio: "inherit" }).status ===
     0;
   if (!build()) {
+    write(evidenceFile,previous);
     write(target, old);
     build();
     for (const v of due) v.state = "failed";
   } else
     for (const v of due) {
+      if(v.state==="expired")continue;
       v.state = "published";
       v.released = new Date().toISOString();
       fields[v.key].copy = v.copy;
@@ -133,7 +157,10 @@ createServer(async (req, res) => {
       if (k==="webinar" && (!session || !post.get("source")?.trim() ||
         resources.some(r=>r[0]==="webinars"&&r[1]===session.slug&&!r[10])))
         return res.writeHead(422).end("Use a unique session slug, valid dates and an official HTTPS registration URL.");
+      const evidence=k==="evidence"?evidenceDraft(post,a+"|"+b):null;
+      if(k==="evidence"&&(!evidence||Date.parse(evidence.expiry)<=Date.now()))return res.writeHead(422).end("Enter a future expiry and complete evidence with a public HTTPS source.");
       history.push({
+        evidence,
         session,
         key: k,
         id: randomUUID(),
@@ -155,7 +182,7 @@ createServer(async (req, res) => {
       const when = post.get("when")
         ? Date.parse(post.get("when") + "Z")
         : Date.now();
-      if (!Number.isFinite(when)) return res.writeHead(422).end();
+      if (!Number.isFinite(when)||v.evidence&&Date.parse(v.evidence.expiry)<=Math.max(when,Date.now())) return res.writeHead(422).end();
       let job = v;
       if (act === "restore") {
         job = {
@@ -183,7 +210,8 @@ createServer(async (req, res) => {
     publish();
     return res.writeHead(303, { Location: "/?key=" + k }).end();
   }
-  const sessionForm=k==="webinar" ? `
+  const sessionForm=k==="evidence" ? '<fieldset><legend>Public metric · private review</legend>Use the same slug for revisions. Wording, scope, value, unit, expiry and source become public. Expiry is midnight UTC.'+
+    evidenceKeys.filter(f=>f!=="source").map(f=>'<label style="display:block">'+f+' <input required name="'+f+'" type="'+(f==="expiry"?"date":"text")+'"></label>').join("")+'</fieldset>':k==="webinar" ? `
     <fieldset><legend>Webinar preview and publication</legend>
     <label>Session slug (reuse to revise) <input required name=slug pattern="[a-z0-9]+(-[a-z0-9]+)*"></label>
     <label>Speaker <input required name=speaker></label>
@@ -213,7 +241,7 @@ createServer(async (req, res) => {
       )
       .join(
         "",
-      )}</select> <button>Load field</button></form><section><b>Published copy</b><p>${clean(en)}</p><p lang=ja>${clean(ja)}</p></section>${role === "writer" ? "<form method=post>"+sessionForm+"English · up to 30 words<textarea rows=3 required name=en>" + clean(en) + "</textarea>Japanese<textarea rows=3 required name=ja>" + clean(ja) + "</textarea>Evidence or notes <input name=source required> <button name=act value=draft>Save draft</button></form>" : ""}<h2>Version history</h2>${history
+      )}</select> <button>Load field</button></form><section><b>Published copy</b><p>${clean(en)}</p><p lang=ja>${clean(ja)}</p></section>${role === "writer" ? "<form method=post>"+sessionForm+"English · up to 30 words<textarea rows=3 required name=en>" + clean(en) + "</textarea>Japanese<textarea rows=3 required name=ja>" + clean(ja) + "</textarea>Evidence source URL or notes <input name=source required> <button name=act value=draft>Save draft</button></form>" : ""}<h2>Version history</h2>${history
       .filter((x) => x.key === k)
       .reverse()
       .map(
@@ -227,6 +255,7 @@ createServer(async (req, res) => {
           "</small><p>" +
           clean(v.copy).replace("|", "<br>") +
           "</p><p>" +
+          (v.evidence ? "<b>Evidence</b> "+clean(JSON.stringify(v.evidence))+"<br>" : "")+
           (v.session ? "<b>Preview</b> · "+clean(v.session.speaker+" · "+v.session.start+" – "+v.session.end+" · /webinars/"+v.session.slug+"/ · "+v.session.link+" · "+modules[v.session.product][0]+" · "+domains[v.session.domain][0]+(v.session.replay?" · Signal replay":""))+"<br>" : "")+
           clean(v.source) +
           '</p><form method=post><input type=hidden name=id value="' +

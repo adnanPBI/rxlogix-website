@@ -10,3 +10,4 @@ qa/
 RxLogix_Offline.html
 
 .redirect-map.json
+.stage-*

@@ -1,3 +1,4 @@
+import {catalog} from "./lib/catalog.js"
 import fs from 'node:fs'
 import {build} from 'esbuild'
 const mime={webp:'image/webp',png:'image/png',mp4:'video/mp4',mp3:'audio/mpeg',vtt:'text/vtt',txt:'text/plain',woff2:'font/woff2'}
@@ -47,7 +48,7 @@ function mount(){
 window.addEventListener('hashchange',mount)
 mount()
 `
-let js=(await build({stdin:{contents:source,resolveDir:process.cwd()+'/src',loader:'jsx'},jsxFactory:'h',jsxFragment:'Fragment',write:false,bundle:true,minify:true,format:'iife'})).outputFiles[0].text
+let js=(await build({plugins:[catalog],stdin:{contents:source,resolveDir:process.cwd()+'/src',loader:'jsx'},jsxFactory:'h',jsxFragment:'Fragment',write:false,bundle:true,minify:true,format:'iife'})).outputFiles[0].text
 let css=fs.readFileSync('dist/style.css','utf8').replace(/url\(["']?(\/media\/[^"')]+)["']?\)/g,(_,s)=>'url('+assets[s]+')')
 let icons=fs.readFileSync('dist/icons.svg','utf8').replace('<svg ','<svg style="display:none" ')
 fs.writeFileSync('RxLogix_Offline.html','<!doctype html><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1"><style>'+css+'</style>'+icons+'<div id="app"></div><script>const assets='+JSON.stringify(assets)+';'+js+'</script>')

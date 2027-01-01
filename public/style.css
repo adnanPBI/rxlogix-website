@@ -1927,3 +1927,42 @@ summary:focus-visible,button:focus-visible,a:focus-visible {outline:3px solid #0
 .contactRoute:nth-child(5){border-color:#e9c5ab;background:#fff7f1}
 .contactRoute:nth-child(5)>svg{color:var(--strong)}
 @media(min-width:993px){.contactRoutes{grid-template-columns:repeat(3,minmax(0,1fr));gap:18px}.contactRoute{min-height:168px;align-items:flex-start}}
+/* The four numbers form the primary navigation after the hero. */
+.equation{background:linear-gradient(112deg,#0a1f37,#123455 68%,#104464);border:0;color:#fff}
+.equation a{color:#e7f3fc;position:relative;border-radius:12px;min-height:72px}
+.equation a b{color:white;font-weight:590;letter-spacing:-.04em}
+.equation a>svg{color:#ff9d58}
+.equation .wrap>svg{color:#91b1c9}
+.equation a:hover,.equation a:hover b{color:#ffb679}
+.equation a:focus-visible,.proof a:focus-visible{outline:3px solid #ffb679;outline-offset:4px}
+.heroText .kicker{color:#184664}
+.heroProof span{font-weight:600}
+.heroProof svg{color:#006b78}
+.hero .film{gap:11px}
+.hero .film:hover{color:#a43c00}
+.tourVisual,.evidencePath a,.audioTools{display:flex;align-items:center;gap:16px}
+.tourVisual{margin:22px 0 16px;color:#fff;background:linear-gradient(120deg,#112c48,#155672);border-radius:14px;padding:18px}
+.tourVisual svg{color:#ffab73}
+.tourVisual div{flex:1;min-width:0}
+.tourVisual progress{display:block;width:100%;height:9px;accent-color:#ff9d58;margin-top:10px}
+.tour .stage h2{font-size:clamp(23px,3vw,36px);line-height:1.12}
+.tour .stage p{margin-bottom:0}
+.tour{max-height:90dvh;overflow:auto}
+.sourceLink{margin-top:18px;font-size:15px}
+.evidencePath{border-block:1px solid #c7d9e6;margin-block:28px}
+.evidencePath a{padding:22px 12px;color:#374f63}
+.evidencePath a+a{border-top:1px solid #dce7ed}
+.evidencePath a:hover{background:#f3f8fb}
+.evidencePath b{font-size:20px;color:#b24300}
+.evidencePath strong{display:block;margin-bottom:5px;color:#102a43;font-size:20px}
+.evidencePath svg{margin-left:auto;color:#a43c00;flex-shrink:0}
+.audioTools{margin-block:12px}
+.audioTools button{min-height:44px;border-radius:10px;border:1px solid #bacfdd;padding:8px 12px;font-size:15px}
+.audioTools button:hover{background:#e4f3fa}
+.profiles .tile{background:linear-gradient(142deg,#f3f8fc,white 70%);border:1px solid #d5e3ee}
+.profiles .monogram{background:linear-gradient(120deg,#0f2947,#115871);color:white}
+.profiles dialog strong{color:#0a6672}
+.profiles dialog p{line-height:1.55}
+.menuList .line svg{flex-shrink:0}
+@media(max-width:600px){.equation .wrap{row-gap:6px}.equation a{min-height:68px}.tourVisual{padding:11px;margin:12px 0}.tour .stage p{font-size:16px}}
+@media(forced-colors:active){.equation a,.audioTools button{border:1px solid ButtonText}}

@@ -341,7 +341,7 @@ export const resources = [
     5,
     "Company news|企業ニュース",
     "RxLogix announced a pharmaceutical deployment combining signal management and analytics. Browse the company archive for details.|製薬企業がシグナル管理と分析を併せて導入しました。詳細は企業ニュースへ。",
-    "news",
+    "the-worlds-top-largest-most-valuable-and-strongest-pharmaceutical-healthcare-company-is-now-live-on-rxlogix-pv-signal-and-pv-analytics",
   ],
   [
     "events",

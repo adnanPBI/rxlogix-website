@@ -271,6 +271,8 @@ function Header() {
                     : name(p)}
                 </A>
               ))}
+            {k==="solutions"&&external("services","Implementation services|導入支援")}
+            {k==="platform"&&external("cloud-operations","Cloud Operations|クラウド運用")}
           </div>
         </div>
       </div>
@@ -445,7 +447,7 @@ function Media({ kind, auto = false }) {
     <div class="media">
       <div class="mediaDisclosure"><I n="Play" size={15}/>{t("Illustrative recording · not official product or corporate media|参考録画・公式製品／企業動画ではありません")}</div>
       {kind === "audio" ? (
-        <audio controls src="/media/audio.mp3" preload="none" aria-label={t("Illustrative audio recording|解説音声")} onError={()=>fail(true)} />
+        <audio ref={player} controls src="/media/audio.mp3" preload="none" aria-label={t("Illustrative audio recording|解説音声")} onError={()=>fail(true)} />
       ) : (
         <video
           ref={player}
@@ -487,7 +489,8 @@ function Media({ kind, auto = false }) {
             v.play().catch(()=>{if(v.error) fail(true)});
           }}><span>0:{String(Math.floor(at)).padStart(2,"0")}</span>{t(title)}<I n="Play" size={16}/></button>)}
       </div>}
-      {kind==="audio" && <small>{t("Audio brief · 0:18 · English|音声解説・0:18・英語")}</small>}
+      {kind==="audio" && <><small>{t("Audio brief · 0:18 · English narration|音声解説・0:18・英語")}</small>
+ {!failed&&<div class="audioTools">{[-5,5].map(n=><button onClick={()=>{const a=player.current;a.currentTime=Math.min(a.duration||18,Math.max(0,a.currentTime+n))}}>{n>0?"+5":"−5"} {t("seconds|秒")}</button>)}</div>}</>}
       {failed && <p role="alert" class="mediaNotice">{t("Recording unavailable. Read the transcript below.|録画を再生できません。以下の文字起こしをご覧ください。")}</p>}
       <details open={failed || undefined}>
         <summary>{t("Transcript|文字起こし")}</summary>
@@ -512,7 +515,7 @@ function Hero() {
   const slides = [
     [
       "hero",
-      "Unified drug safety platform|統合医薬品安全性プラットフォーム",
+      "Drug safety software · RxLogix|医薬品安全性ソフトウェア · RxLogix",
       <>
         You discover
         <br />
@@ -525,7 +528,7 @@ function Hero() {
         <br />
         <em>安全性を支えるのは私たち。</em>
       </>,
-      "Connect case management, reporting and signal detection with AI in one pharmacovigilance platform.|症例管理、報告、シグナル検出をAIでつなぐ医薬品安全性監視プラットフォーム。",
+      "Review cases, prepare reports and detect safety signals in one pharmacovigilance platform.|症例管理、報告、シグナル検出をAIでつなぐ医薬品安全性監視プラットフォーム。",
       "platform",
       "Explore the Platform|製品を見る",
     ],
@@ -580,7 +583,7 @@ function Hero() {
           key={slide}
           src={"/media/" + s[0] + ".webp"}
           srcSet={"/media/" + s[0] + "-768.webp 768w, /media/" + s[0] + ".webp 1536w"}
-          sizes="(max-width: 760px) 100vw, 64vw"
+          sizes="(max-width: 760px) min(100vw, 384px), 64vw"
           alt=""
           fetchpriority="high"
         />
@@ -773,7 +776,7 @@ function useClock(){
   effect(()=>{
     const tick=()=>setNow(Date.now());
     tick();
-    const timer=setInterval(tick, 15000);
+    const timer=setInterval(tick, 1000);
     return ()=>clearInterval(timer);
   },[]);
   return now;
@@ -985,6 +988,7 @@ function Tour({i}){
  <div class="row"><strong>{m[0]}</strong><button aria-label={t("Close|閉じる")} onClick={()=>dialog.current.close()}><I n="X"/></button></div>
  <div class="stage"><small>{t("Illustrative workflow|業務例")} · 0{active+1} / 06</small>
  <div class="rail" aria-label={t("Tour chapters|操作例の章")}>{chapters.map((c,k)=><button aria-label={stamp(k*12)+" "+t(c[0])} aria-pressed={active===k} onClick={()=>jump(k*12)}><I n={[m[1],"Files","Search","ShieldCheck","ChartColumn","Activity"][k]}/><span aria-hidden="true">0{k+1}</span></button>)}</div>
+ <div class="tourVisual" aria-hidden="true"><I n={[m[1],"Files","Search","ShieldCheck","ChartColumn","Activity"][active]} size={34}/><div><strong>{m[0]}</strong><progress max="72" value={time}/></div></div>
  <h2>{t(chapters[active][0])}</h2><p aria-live="polite">{t(chapters[active][1])}</p></div>
  <div class="transport"><button onClick={()=>{if(time===72)seek(0);play(!playing)}}>{t(playing?"Pause|一時停止":time===72?"Replay|再生し直す":"Play|再生")}</button>
  <input aria-label={t("Playback position|再生位置")} type="range" min="0" max="72" value={time} onInput={e=>jump(+e.currentTarget.value)}/><span>{stamp(time)}</span></div>
@@ -993,14 +997,14 @@ function Tour({i}){
 }
 function Directory(){
  const dialog=ref(), [index,pick]=state(0);
- const [name,role,slug]=people[index];
- return <div class="grid profiles">{people.filter(x=>x[3]!==false).map(person=>
-   <button class="tile" onClick={()=>{pick(people.indexOf(person));dialog.current.showModal()}}>
+ const activePeople=people.filter(x=>x[3]!==false); if(!activePeople.length)return null; const [name,role,slug]=activePeople[index];
+ return <div class="grid profiles">{activePeople.map((person,n)=>
+   <button class="tile" onClick={()=>{pick(n);requestAnimationFrame(()=>dialog.current?.showModal())}}>
     <span class="monogram" aria-hidden="true">{person[0].split(" ").map(x=>x[0]).join("")}</span>
     <strong>{person[0]}</strong><span>{t(person[1])}</span><span class="line">{t("View profile|プロフィール")} <I/></span>
    </button>)}
    <dialog ref={dialog} aria-label={name}><div class="row"><h2>{name}</h2><button aria-label={t("Close|閉じる")} onClick={()=>dialog.current.close()}><I n="X"/></button></div>
-   <p>{t(role)}</p>{external(slug,"Read official biography|公式略歴を読む")}</dialog>
+   <strong>{t(role)}</strong><p>{t(bios[people.indexOf(activePeople[index])])}</p>{external(slug,"Read official biography|公式略歴を読む")}</dialog>
  </div>
 }
 function PartnerDesk(){
@@ -1110,6 +1114,7 @@ function Detail() {
                 18
               </div>
             )}
+            {idx>=0&&<div class="sourceLink">{external([0,2,4,5,6,7,9,10,13].includes(i)?prod(i):"platform/products",[0,2,4,5,6,7,9,10,13].includes(i)?"Official product information|公式製品情報":"Official product catalog|公式製品一覧")}</div>}
             {idx === 9 && recording &&
               link(article(recording), "Watch signal review|シグナル評価を見る")}
           </div>
@@ -1336,6 +1341,8 @@ function Library() {
         (!d[0] || d[0] == r[5]),
     ).sort((a, b) => b[3].localeCompare(a[3]));
   const now=useClock(), past=r=>!upcoming(r,now);
+  const registration = items.filter(r=>sessionMode(r,now)==="register").sort((a,b)=>a[10].start.localeCompare(b[10].start));
+  const rest=items.filter(r=>!registration.includes(r));
   // Drive URLs from hydrated filters, not location during the first client render.
   // Server markup and initial virtual DOM must agree, then the effects update both.
   const filterQuery = new URLSearchParams();
@@ -1377,10 +1384,10 @@ function Library() {
             "No matches. Reset the filters to see more.|該当なし。絞り込みを解除してください。",
           )}
         </p>
-      ) : f === "events" ? (
+      ) : f==="webinars"&&registration.length ? (<><h3>{t("Upcoming webinars|開催予定のウェビナー")}</h3><Articles items={registration}/>{rest.length>0&&<><h3>{t("Recordings and past sessions|録画・過去のウェビナー")}</h3><Articles items={rest}/></>}</>) : f === "events" ? (
         <>
           <h3>{t("Upcoming|開催予定")}</h3>
-          <Articles items={items.filter((r) => !past(r)).reverse()} />
+          {items.every(past)?<p role="status">{t("No upcoming events match these filters.|該当する開催予定のイベントはありません。")}</p>:<Articles items={items.filter((r) => !past(r)).reverse()} />}
           <h3>{t("Past events|過去のイベント")}</h3>
           <Articles items={items.filter(past)} />
         </>
@@ -1439,7 +1446,7 @@ function Article() {
         {r[0]==="insights" && <p class="byline">{t("Illustrative editorial note · RxLogix website concept team|編集例・ウェブサイト提案チーム")}</p>}
         {r[0]==="publications" && <p class="byline">{t("Plain text file · UTF-8 · less than 1 KB|テキスト・UTF-8・1 KB未満")}</p>}
         {sessionMode(r,now)==="ended"&&<p>{t("Registration closed. A recording is not yet available.|受付終了。録画は未公開です。")}</p>}
-        {r[8] && (!r[10]||sessionMode(r,now)==="register") &&
+        {r[8] && (r[0]!=="events"||upcoming(r,now)) && (!r[10]||sessionMode(r,now)==="register") &&
           external(
             r[8],
             (upcoming(r,now)||sessionMode(r,now)==="register")
@@ -1931,7 +1938,7 @@ const info = {
   ],
   "why-rxlogix": [
     "From intake to signal review|受付からシグナル評価まで",
-    "A shared data foundation lets case reviewers, report authors and signal assessors work from the same records. Compare costs and follow the evidence below.|共通基盤で症例評価、報告、シグナル担当者が同じ記録を利用できます。",
+    "Compare migration work, recurring costs and review time. Check the evidence for each workflow before estimating a return.|共通基盤で症例評価、報告、シグナル担当者が同じ記録を利用できます。",
     "platform",
   ],
   "build-vs-buy": [
@@ -1985,6 +1992,12 @@ const locations = [
   ["United Kingdom", "Essex", "1760, 321–323 High Road, Chadwell Heath"],
   ["Germany", "Lörrach", "Wallbrunnstraße 24"],
 ];
+const bios=[
+ "Raj founded RxLogix in 2010 after leading pharmacovigilance implementations at Relsys and Oracle.|RajはRelsysとOracleで医薬品安全性監視システムの導入を指揮し、2010年にRxLogixを設立しました。",
+ "James worked in capital markets and corporate finance before joining RxLogix. He previously served as CFO of Renalytix.|Jamesは資本市場や企業財務で経験を積み、Renalytixの最高財務責任者を務めました。",
+ "Stefan has led international sales teams for life sciences software, including products for clinical operations and quality management.|Stefanは臨床業務や品質管理を含むライフサイエンス向けソフトウェアの国際営業チームを率いてきました。",
+ "Suranjan’s work brings together regulatory science, health informatics and drug safety. He studied mathematics and computer science.|Suranjanは数学とコンピュータサイエンスを学び、規制科学、医療情報学、医薬品安全性に携わってきました。"
+];
 const people = [
   [
     "Raj More",
@@ -2006,8 +2019,7 @@ const people = [
 const jobs = [
   ["Technical Architect", "Engineering", "technical-architect"],
   ["ETL Test Lead", "Quality", "etl-test-lead"],
-  ["Data Engineer", "Engineering", "data-engineer"],
-  ["Technical Project Manager", "Delivery", "technical-project-manager"],
+
 ];
 function Other() {
   const updateFilter=useFilter("module"),city=useFilter("city"),area = useFilter("area"),
@@ -2016,9 +2028,9 @@ function Other() {
     const sync=()=>{const allowed=analyticsAllowed(localStorage);set(allowed?"yes":"no");if(!allowed)clearTracking(sessionStorage,window.dataLayer)};
     sync();window.addEventListener("storage",sync);return()=>window.removeEventListener("storage",sync);
   }, []);
-  const updates = R.filter(r=>r[0]==="news"||r[1]==="reporting").sort((a,b)=>b[3].localeCompare(a[3]));
+  const updates = R.filter(r=>r[0]==="news").sort((a,b)=>b[3].localeCompare(a[3]));
   let entry = info[path],
-    arr = path === "locations" ? locations : jobs,
+    arr = path === "locations" ? locations : jobs.filter(j=>j[3]!==false),
     options = Array.from(
       new Set(arr.map((x) => x[path === "locations" ? 0 : 1])),
     ).map((x) => [x, x]);
@@ -2108,9 +2120,16 @@ function Other() {
         {path === "company" && <><List paths={company.slice(1)} />
           <h3>{t("Company milestones|主な出来事")}</h3><Articles items={R.filter(r=>r[0]==="news"||r[0]==="case-studies").sort((a,b)=>b[3].localeCompare(a[3]))}/></>}
         {path==="regulatory-adoption"&&<div class="trustPreview"><I n="ShieldCheck" size={28}/><div><h3>{t("No endorsement implied|推奨を意味しません")}</h3><p>{t("No regulator logos, names or certification claims are published without dated permissions and scope.|日付付きの許可および適用範囲がない規制当局のロゴ・名称・認証主張は掲載しません。")}</p>{link("trust","Review evidence requirements|根拠の要件")}</div></div>}
-        {path==="why-rxlogix"&&<List paths={["platform/architecture",...(study?[article(study)]:[]),"regulatory-adoption","innovation"]}/>}
-        {path === "innovation" && <><Filter label="Product|製品" pair={updateFilter} items={productOptions.filter(([i])=>[4,9,11].includes(i))}/>
-          <Articles items={updates.filter(r=>!updateFilter[0]||r[4]==updateFilter[0]||r[1]==="analytics"&&updateFilter[0]==="9")}/></>}
+        {path==="why-rxlogix"&&<>
+ <div class="evidencePath">{[
+ ["build-vs-buy","01","Who maintains the system?|運用の担当は？","Compare validation, staffing and updates.|検証、人員、更新を比較します。"],
+ ["roi","02","What could change?|導入効果は？","Use your own cost and time estimates.|自社の費用と時間の見積もりを使用します。"],
+ ["trust","03","What needs verification?|確認事項は？","Review hosting and evidence requests.|ホスティングと必要な証拠を確認します。"]
+ ].map(([p,n,title,body])=><A p={p}><b>{n}</b><span><strong>{t(title)}</strong>{t(body)}</span><I n="ArrowUpRight"/></A>)}</div>
+ <h3>{t("Check the sources|資料を確認")}</h3><List paths={["platform/architecture",...(study?[article(study)]:[]),"regulatory-adoption","innovation"]}/><EvidenceMetrics/></>}
+        {path === "innovation" && <><h3>{t("Published deployments|公表済みの導入事例")}</h3><Filter label="Product|製品" pair={updateFilter} items={productOptions.filter(([i])=>updates.some(r=>r[4]===i || (r[1]==="analytics"&&i===9)))}/>
+          <Articles items={updates.filter(r=>!updateFilter[0]||r[4]==updateFilter[0]||r[1]==="analytics"&&updateFilter[0]==="9")}/>
+          <details><summary>{t("Planned releases|リリース予定")}</summary><p>{t("No future release dates are confirmed here. Ask the product team for the current roadmap.|ここでは今後の日程は未確定です。最新の計画は製品担当者にお問い合わせください。")}</p>{link("contact")}</details></>}
         {path==="trust"&&<><div class="trustPreview"><I n="ShieldCheck" size={32}/><div><h3>{t("Evidence review, not certification|認証ではなく根拠確認")}</h3><p>{t("Current certificates and restricted documentation must be supplied by the authorized team. This preview publishes no private material.|現行の認証資料と制限資料は担当者から提供されます。この提案サイトには非公開資料を掲載しません。")}</p>{link("contact","Contact the appropriate team|担当窓口へ")}</div></div><div class="verify">{[["Hosting & access|ホスティングとアクセス","Confirm data regions, retention, access roles and recovery targets with the hosting team.|データ所在地、保持期間、権限と復旧目標を確認します。"],["Integration & migration|統合と移行","Ask for the interface inventory and checks that reconcile imported cases with source totals.|移行前後の症例数の照合方法を確認します。"],["Validation evidence|検証の根拠","Request the current validation package, release scope, change history and dated security evidence.|最新の検証資料、対象範囲、変更履歴と日付付きの証拠を依頼します。"]].map(([a,b])=><details><summary>{t(a)}</summary><p>{t(b)}</p></details>)}</div><List paths={["privacy","contact","regulatory-adoption"]}/></>}
         {value.includes(path) && (
           <List paths={value.filter((x) => x !== path).concat("webinars")} />
@@ -2150,7 +2169,7 @@ function Other() {
                   {path === "locations" ? (
                     <><p>{z}</p>{external("contact-us","Office contacts|オフィス連絡先")}</>
                   ) : (
-                    external(z, "View role|募集内容")
+                    external(z, "View role and apply|募集内容・応募")
                   )}
                 </div>
               ))}

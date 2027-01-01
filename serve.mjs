@@ -4,8 +4,9 @@ import { readFile, stat } from "node:fs/promises";
 import { extname, resolve } from "node:path";
 import { flush } from "./lib/store.js";
 import { gzipSync } from "node:zlib";
-const migration=JSON.parse(readFileSync(".redirect-map.json","utf8"));
-const kept=new Set(migration.keep);
+import {spawn} from "node:child_process";
+let migration=JSON.parse(readFileSync(".redirect-map.json","utf8"));
+let kept=new Set(migration.keep);
 const port = Number(process.env.PORT || 4173);
 setInterval(
   () => flush().catch(() => console.error("Delivery queue error")),
@@ -29,12 +30,32 @@ const types = {
 const files = new Map();
 const maxCached = 16 * 1024 * 1024;
 let cachedBytes = 0;
+// Follow approved editor releases and time-based publication boundaries.
+let rebuilding=false,retryAfter=0,publication;
+function refresh() {
+ const manifest=JSON.parse(readFileSync(".redirect-map.json","utf8"));
+ if(manifest.revision!==migration.revision){
+  migration=manifest;kept=new Set(manifest.keep);files.clear();cachedBytes=0;
+ }
+ if(!rebuilding&&migration.next&&Date.now()>=Math.max(retryAfter,migration.next)){
+   rebuilding=true;
+   const job=spawn(process.execPath,["build.mjs"],{stdio:"ignore"});
+   publication=new Promise(done=>job.once("close",done));
+   job.once("error",()=>console.error("Scheduled build unavailable"));
+   job.once("close",code=>{
+    rebuilding=false;
+    if(code!==0){retryAfter=Date.now()+30000;console.error("Scheduled build failed")}
+   });
+ }
+}
+setInterval(()=>{try{refresh()}catch{console.error("Publication manifest unavailable")}},1000).unref();
 async function servedFile(file) {
+  const revision=migration.revision;
   const cached=files.get(file);
   if(cached) return cached;
   const data=await readFile(file);
   const item={data, gzip:null};
-  if(data.length <= maxCached && cachedBytes+data.length<=maxCached) {
+  if(revision===migration.revision && data.length <= maxCached && cachedBytes+data.length<=maxCached) {
     files.set(file,item); cachedBytes+=data.length;
   }
   return item;
@@ -76,6 +97,16 @@ createServer(async (req, res) => {
     return;
   }
   if (!["GET", "HEAD"].includes(req.method)) return res.writeHead(405).end();
+  if(migration.next && Date.now()>=migration.next){
+    try{
+      refresh();
+      if(rebuilding) {
+        await Promise.race([publication,new Promise(done=>setTimeout(done,8000).unref())]);
+        refresh();
+      }
+    }catch{return res.writeHead(503).end()}
+    if(migration.next && Date.now()>=migration.next) return res.writeHead(503,{"Retry-After":"2","Cache-Control":"no-store"}).end("Updating publication");
+  }
   const target=Object.hasOwn(migration.aliases,p)?migration.aliases[p]:!p.endsWith("/")&&kept.has(p+"/")?p+"/":null;
   if(target) {
     const query=new URL(req.url,"http://localhost").search;
