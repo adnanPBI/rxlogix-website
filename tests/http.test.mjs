@@ -8,8 +8,10 @@ test("HTTP: readiness, content security, warm delivery, media ranges and test re
  const port=19473,base="http://127.0.0.1:"+port;
  const child=spawn(process.execPath,["serve.mjs"],{
   env:{...process.env,PORT:String(port),DATA_DIR:mkdtempSync(tmpdir()+"/rx-http-"),LIVE_LEADS:"no",PUBLIC_INDEX:"no"},
-  stdio:"ignore"
+  stdio:["ignore","pipe","pipe"]
  });
+ let logs='';
+ for(const stream of [child.stdout,child.stderr]) stream.on('data',chunk=>logs+=chunk);
  t.after(()=>child.kill());
  let ready=false;
  for(let i=0;i<50;i++){try{if((await fetch(base+"/healthz")).ok){ready=true;break}}catch{} await new Promise(r=>setTimeout(r,100))}
@@ -30,12 +32,14 @@ test("HTTP: readiness, content security, warm delivery, media ranges and test re
  let missing=await fetch(base+"/ja/nonexistent/");
  assert.equal(missing.status,404);assert.match(await missing.text(),/lang="ja"/);
  let config=await fetch(base+"/api/request/");assert.equal((await config.json()).live,false);
- const id=randomUUID(),sample={id,country:"JP",product:"9",locale:"ja",live:false};
+ const canary="private-audit@example.invalid";const id=randomUUID(),sample={email:canary,id,country:"JP",product:"9",locale:"ja",live:false};
  const post=d=>fetch(base+"/api/request/",{method:"POST",headers:{"Content-Type":"application/json",Origin:base},body:JSON.stringify(d)});
- let a=await (await post(sample)).json(),b=await (await post(sample)).json();assert.equal(a.reference,b.reference);assert.match(a.reference,/^TEST-/);
+ let a=await (await post(sample)).json(),b=await (await post(sample)).json();assert(!JSON.stringify(a).includes(canary));assert.equal(a.reference,b.reference);assert.match(a.reference,/^TEST-/);
  assert.equal((await post({...sample,product:"4"})).status,409);
  assert.equal((await post({...sample,country:"ZZ"})).status,422);
  assert.equal((await post({...sample,id:"invalid"})).status,422);
  for(let n=5;n<30;n++)assert.equal((await post(sample)).status,200);
  assert.equal((await post(sample)).status,429);
+ await new Promise(resolve=>{child.once('close',resolve);child.kill()});
+ assert(!logs.includes(canary)&&!logs.includes(id));
 });

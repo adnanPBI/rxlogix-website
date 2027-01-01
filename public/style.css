@@ -1966,3 +1966,22 @@ summary:focus-visible,button:focus-visible,a:focus-visible {outline:3px solid #0
 .menuList .line svg{flex-shrink:0}
 @media(max-width:600px){.equation .wrap{row-gap:6px}.equation a{min-height:68px}.tourVisual{padding:11px;margin:12px 0}.tour .stage p{font-size:16px}}
 @media(forced-colors:active){.equation a,.audioTools button{border:1px solid ButtonText}}
+
+/* Product viewing modes and direct evidence paths */
+.tour .tourChoice{display:flex;gap:4px;background:#eaf2f6;border-radius:14px;padding:4px;margin:16px 0}
+.tour .tourChoice button{flex:1;display:flex;align-items:center;justify-content:center;gap:7px;color:#194257;background:transparent;border:none;border-radius:11px;min-height:44px;font-size:14px;font-weight:650;padding:7px}
+.tour .tourChoice button[aria-pressed=true]{color:white;background:#103852;box-shadow:0 3px 9px #0c294526}
+.tour .overviewVideo{display:block;width:100%;aspect-ratio:16/9;max-height:60vh;border-radius:16px;background:#091f35}
+.tour details p{padding:8px 0 8px 16px;border-left:3px solid #cbe7e8}
+.tour details b{color:#115575}
+.evidenceList{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,290px),1fr));gap:18px;margin:24px 0 38px}
+.evidenceList a{position:relative;display:grid;align-content:start;gap:15px;padding:26px 54px 30px 26px;background:linear-gradient(120deg,#102844,#104862);color:white;border-radius:18px;text-decoration:none;box-shadow:0 10px 25px #15476512}
+.evidenceList a small{color:#b8f2eb;font-weight:700;letter-spacing:.05em}
+.evidenceList a strong{color:white;line-height:1.3;font-size:clamp(18px,1.7vw,24px);letter-spacing:-.025em}
+.evidenceList a svg{position:absolute;top:24px;right:22px;color:#ffb36b}
+.evidenceList a:hover strong{text-decoration:underline;text-underline-offset:4px}
+.partnerDesk .partnerSummary,.nextStep{background:#edf7f7;color:#134056;border-inline-start:4px solid #167875;padding:14px 18px;border-radius:0 12px 12px 0}
+.partnerDesk [role=status]{overflow-wrap:anywhere}
+.sessionTiming a{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-underline-offset:4px}
+:focus-visible{outline:3px solid #126794;outline-offset:3px;box-shadow:0 0 0 3px white}
+@media(max-width:520px){.tour .tourChoice button{font-size:13px}.tour .tourChoice svg{display:none}.tour .overviewVideo{border-radius:8px}.evidenceList a{padding:21px 42px 24px 20px}}

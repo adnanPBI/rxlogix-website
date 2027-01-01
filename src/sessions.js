@@ -16,5 +16,7 @@ export function sessionDraft(form) {
      !speaker||speaker.length>100||/[<>|]/.test(speaker)||
      ![start,ends].every(x=>/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(x)&&Number.isFinite(Date.parse(x+"Z"))&&new Date(x+"Z").toISOString().slice(0,16)===x)||
      ends<=start||!/^([0-9]|1[0-3])$/.test(get("product"))||!(/^[0-7]$/).test(get("domain"))) return null;
-  return {slug,speaker,start:start+"Z",end:ends+"Z",link:u.href,product:+get("product"),domain:+get("domain"),replay:get("replay")==="signal"};
+  const custom=get("replay")==="custom",en=get("transcriptEn"),ja=get("transcriptJa");
+  if(custom&&(!en||!ja||/[<>|]/.test(en+ja)))return null;
+  return {...(custom?{media:"replay-"+slug,transcript:en+"|"+ja}:{}),slug,speaker,start:start+"Z",end:ends+"Z",link:u.href,product:+get("product"),domain:+get("domain"),replay:custom||get("replay")==="signal"};
 }

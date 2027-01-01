@@ -15,7 +15,8 @@ with tempfile.TemporaryDirectory() as folder:
  rules=json.loads(schedule.read_text())
  rules['insights/follow-up']['until']=stamp(15)
  schedule.write_text(json.dumps(rules))
- approved={'session.qa-only':dict(slug='qa-only',title='Session fixture|テスト',speaker='Example',start=stamp(4),end=stamp(15),product=9,domain=0,link='https://rxlogix.com/test/',replay=True)}
+ approved={'session.qa-only':dict(slug='qa-only',title='Session fixture|テスト',speaker='Example',start=stamp(4),end=stamp(15),product=9,domain=0,link='https://rxlogix.com/test/',replay=True,media="replay-qa-only",transcript="Example session|テスト録画")}
+ for suffix in ['.mp4','0.vtt','1.vtt']:shutil.copy(work/('public/media/signal'+suffix),work/('public/media/replay-qa-only'+suffix))
  (work/'src/approved.json').write_text(json.dumps(approved))
  subprocess.run(['node','build.mjs'],cwd=work,check=True)
  proc=subprocess.Popen(['node','serve.mjs'],cwd=work,env={**os.environ,'LIVE_LEADS':'no','PORT':'4293','DATA_DIR':folder})
@@ -37,5 +38,8 @@ with tempfile.TemporaryDirectory() as folder:
    assert 'A better follow-up question' not in requests.get(base+'/client.js').text
    page.reload();page.wait_for_selector('video');page.locator('video').evaluate('v=>v.play()')
    page.wait_for_function('document.querySelector("video").currentTime>0')
+   assert 'Example session' in page.locator('.media details').text_content()
+   page.goto(base+'/ja/webinars/qa-only/')
+   assert 'テスト録画' in page.locator('.media details').text_content()
    print('Synthetic transition passed. Registration closed, captioned replay playing, expired routes removed in both languages, public catalog refreshed.')
  finally:proc.terminate();proc.wait()

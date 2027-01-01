@@ -1,3 +1,4 @@
+import {chaptersFor} from "./tours.js";
 import {analyticsAllowed,rememberChoice,clearTracking} from "./consent.js";
 import {scenarios} from "./domain-scenarios.js";
 import {sessionMode} from "./sessions.js";
@@ -435,7 +436,7 @@ function Footer() {
     </>
   );
 }
-function Media({ kind, auto = false }) {
+function Media({ kind, auto = false, replay }) {
   const [failed, fail] = state(false), player=ref(), [current,setCurrent]=state(0);
   const chapters=[
     [0,"Review the reports|報告を確認"],
@@ -445,16 +446,16 @@ function Media({ kind, auto = false }) {
   ];
   return (
     <div class="media">
-      <div class="mediaDisclosure"><I n="Play" size={15}/>{t("Illustrative recording · not official product or corporate media|参考録画・公式製品／企業動画ではありません")}</div>
+      <div class="mediaDisclosure"><I n="Play" size={15}/>{replay?t("Session recording|セッション録画"):t("Illustrative recording · not official product or corporate media|参考録画・公式製品／企業動画ではありません")}</div>
       {kind === "audio" ? (
         <audio ref={player} controls src="/media/audio.mp3" preload="none" aria-label={t("Illustrative audio recording|解説音声")} onError={()=>fail(true)} />
       ) : (
         <video
           ref={player}
           onTimeUpdate={kind==="signal" ? e=>setCurrent(e.currentTarget.currentTime) : undefined}
-          src={"/media/" + kind + ".mp4"}
+          src={"/media/" + (replay||kind) + ".mp4"}
           controls
-          aria-label={t("Illustrative video recording|解説動画")}
+          aria-label={replay?t("Session recording|セッション録画"):t("Illustrative video recording|解説動画")}
           onError={()=>fail(true)}
           playsInline
           autoPlay={auto}
@@ -472,7 +473,7 @@ function Media({ kind, auto = false }) {
             <track
               kind="captions"
               label={i ? "日本語" : "English"}
-              src={"/media/" + kind + i + ".vtt"}
+              src={"/media/" + (replay||kind) + i + ".vtt"}
               srcLang={l}
               default={i === +ja}
             />
@@ -494,7 +495,7 @@ function Media({ kind, auto = false }) {
       {failed && <p role="alert" class="mediaNotice">{t("Recording unavailable. Read the transcript below.|録画を再生できません。以下の文字起こしをご覧ください。")}</p>}
       <details open={failed || undefined}>
         <summary>{t("Transcript|文字起こし")}</summary>
-        <p>{films[kind].map((a) => a[+ja]).join(" ")}</p>
+        <p>{replay?t(resource[10].transcript):films[kind].map((a) => a[+ja]).join(" ")}</p>
       </details>
     </div>
   );
@@ -964,11 +965,13 @@ function Workflow({ lines }) {
 function Tour({i}){
  const dialog=ref(), [time,seek]=state(0), [playing,play]=state(false);
  const m=M[i], w=workflows[i];
- const chapters=[
-   [m[2],m[3]], [w[0],m[4]], [w[1],m[5]], [w[2],m[6]],
-   ["Measure the outcome|成果を測定",w[3]],
-   ["Review controls|確認事項","Check the original record and the reviewer’s decision before relying on the output.|結果を利用する前に原本と担当者の判断を照合します。"]
- ];
+ const chapters=chaptersFor(m,w);
+ const video=ref(),[film,setFilm]=state(false);
+ function mode(show){
+   play(false);
+   if(!show && video.current)seek(Math.floor(video.current.currentTime));
+   setFilm(show)
+ }
  const active=Math.min(5,Math.floor(time/12));
  effect(()=>{
    if(!playing)return;
@@ -984,14 +987,21 @@ function Tour({i}){
  const stamp=n=>Math.floor(n/60)+":"+String(n%60).padStart(2,"0");
  return <>
  <button class="openTour" onClick={()=>{seek(0);dialog.current.showModal();play(!matchMedia("(prefers-reduced-motion: reduce)").matches)}}><I n="Play" size={16}/>{t("Guided example|操作例")} · 1:12</button>
- <dialog class="tour" ref={dialog} aria-label={m[0]} onClose={()=>play(false)}>
+ <dialog class="tour" ref={dialog} aria-label={m[0]} onClose={()=>{play(false);setFilm(false)}}>
  <div class="row"><strong>{m[0]}</strong><button aria-label={t("Close|閉じる")} onClick={()=>dialog.current.close()}><I n="X"/></button></div>
+ <div class="tourChoice">
+  <button aria-pressed={!film} onClick={()=>mode(false)}>{t("Step by step|ステップ表示")}</button>
+  <button aria-pressed={film} onClick={()=>mode(true)}><I n="Play" size={16}/>{t("Watch video|動画を見る")} · 1:12</button>
+ </div>
+ {film?<video class="overviewVideo" ref={video} controls playsInline autoPlay preload="none" aria-label={m[0]+t(" example workflow|の操作例")} src={"/media/overview-"+i+".mp4"} onLoadedMetadata={e=>e.currentTarget.currentTime=time>=72?0:time}>
+ {["en","ja"].map((lang,j)=><track kind="captions" label={j?"日本語":"English"} srcLang={lang} default={j===+ja} src={"/media/overview-"+i+"-"+lang+".vtt"}/>)}
+ </video>:<>
  <div class="stage"><small>{t("Illustrative workflow|業務例")} · 0{active+1} / 06</small>
  <div class="rail" aria-label={t("Tour chapters|操作例の章")}>{chapters.map((c,k)=><button aria-label={stamp(k*12)+" "+t(c[0])} aria-pressed={active===k} onClick={()=>jump(k*12)}><I n={[m[1],"Files","Search","ShieldCheck","ChartColumn","Activity"][k]}/><span aria-hidden="true">0{k+1}</span></button>)}</div>
  <div class="tourVisual" aria-hidden="true"><I n={[m[1],"Files","Search","ShieldCheck","ChartColumn","Activity"][active]} size={34}/><div><strong>{m[0]}</strong><progress max="72" value={time}/></div></div>
  <h2>{t(chapters[active][0])}</h2><p aria-live="polite">{t(chapters[active][1])}</p></div>
  <div class="transport"><button onClick={()=>{if(time===72)seek(0);play(!playing)}}>{t(playing?"Pause|一時停止":time===72?"Replay|再生し直す":"Play|再生")}</button>
- <input aria-label={t("Playback position|再生位置")} type="range" min="0" max="72" value={time} onInput={e=>jump(+e.currentTarget.value)}/><span>{stamp(time)}</span></div>
+ <input aria-label={t("Playback position|再生位置")} type="range" min="0" max="72" value={time} onInput={e=>jump(+e.currentTarget.value)}/><span>{stamp(time)}</span></div></>}
  <details><summary>{t("Transcript|文字起こし")}</summary>{chapters.map(([a,b],k)=><p><b>{stamp(k*12)} · {t(a)}</b><br/>{t(b)}</p>)}</details>
  </dialog></>
 }
@@ -1010,6 +1020,7 @@ function Directory(){
 function PartnerDesk(){
  const [available,enable]=state(false);
  effect(()=>{fetch("/api/request/").then(r=>r.json()).then(d=>enable(d.live===false)).catch(()=>{})},[]);
+ const [topicIndex,chooseTopic]=state(0);
  const [receipt,set]=state(""),[error,fail]=state(false),[busy,lock]=state(false),id=ref(),sending=ref(false);
  async function send(e){
    e.preventDefault();
@@ -1026,10 +1037,11 @@ function PartnerDesk(){
  }
  if(!available)return null;
  return <form class="partnerDesk" onSubmit={send}>
-   <h3>{t("Test partner routing|提携窓口のテスト")}</h3>
+   <h3>{t("Find your partnership team|提携窓口を選ぶ")}</h3>
    <p>{t("This demonstration saves only the selected topic and language in a separate test queue. For a response, use Partner inquiries above.|テスト用に分野と言語のみを保存します。実際のご相談は上の提携窓口をご利用ください。")}</p>
-   {receipt?<p role="status">{t("Partner queue|提携キュー")} · {receipt}</p>:<>
-   <label>{t("Partnership|提携の分野")}<select name="topic" disabled={busy} onChange={()=>id.current=null}>{["Implementation|導入","Technology|技術","Services|サービス"].map((x,i)=><option value={i}>{t(x)}</option>)}</select></label>
+   {receipt?<p role="status">{t(["Implementation queue|導入窓口","Technology queue|技術窓口","Services queue|サービス窓口"][topicIndex])} · {receipt}</p>:<>
+   <label>{t("Partnership|提携の分野")}<select name="topic" disabled={busy} value={topicIndex} onChange={e=>{id.current=null;chooseTopic(+e.currentTarget.value)}}>{["Implementation|導入","Technology|技術","Services|サービス"].map((x,i)=><option value={i}>{t(x)}</option>)}</select></label>
+   <p class="partnerSummary">{t(["Implementation partners help plan configuration, migration and rollout.|導入パートナーは設定、移行、展開を支援します。","Technology partners connect data sources and integrate tools.|技術パートナーはデータやツールの連携を支援します。","Service partners support operations, training and ongoing review.|サービスパートナーは運用や研修、継続的な評価を支援します。"][topicIndex])}</p>
    <button class="btn" disabled={busy}>{t("Send test inquiry|テスト送信")}</button>
    {error&&<p role="alert">{t("Could not save. Please retry.|保存できません。再試行してください。")}</p>}</>}
  </form>
@@ -1041,11 +1053,11 @@ function CaseView({i}){
  return <div class="caseView"><div class="row"><strong><I n={m[1]}/> {m[0]}</strong><small>{t("Sample|例")}</small></div>
  <div class="segments">{labels.map((s,j)=><button aria-pressed={step===j} onClick={()=>pick(j)}>{t(s)}</button>)}</div>
  <div class="caseProgress" aria-hidden="true">{labels.map((_,j)=><i class={j<=step?"done":""}/>)}</div>
- <div aria-live="polite"><small>0{step+1} / 03</small><h3>{t(m[4+step])}</h3>
+ <div aria-live="polite"><small>{t(labels[step])} · 0{step+1} / 03</small><h3>{t(m[4+step])}</h3>
  {i===3&&step===1&&<label>{t("Batch number|ロット番号")}<input readOnly value="B12"/></label>}
 
  {i===13&&step===2&&<List paths={[prod(4),prod(9)]}/>}</div>
- <button class="line" onClick={()=>pick((step+1)%3)}>{t(step===2?"Start again|最初から":"Next step|次へ")}<I/></button></div>
+ <button class="line nextStep" onClick={()=>pick((step+1)%3)}>{t(step===2?"Start again|最初から":"Next step|次へ")}<I/></button></div>
 }
 function DomainScenario({d,i}) {
  const [step,setStep]=state(0);
@@ -1319,7 +1331,7 @@ function Articles({ items }) {
                 : r[0] === "podcasts"
                   ? "Listen|聴く"
                   : upcoming(r,now)
-                    ? "Registration|参加申込"
+                    ? "Event details|イベント詳細"
                     : "View details|詳細",
             )}
             <I />
@@ -1387,7 +1399,7 @@ function Library() {
       ) : f==="webinars"&&registration.length ? (<><h3>{t("Upcoming webinars|開催予定のウェビナー")}</h3><Articles items={registration}/>{rest.length>0&&<><h3>{t("Recordings and past sessions|録画・過去のウェビナー")}</h3><Articles items={rest}/></>}</>) : f === "events" ? (
         <>
           <h3>{t("Upcoming|開催予定")}</h3>
-          {items.every(past)?<p role="status">{t("No upcoming events match these filters.|該当する開催予定のイベントはありません。")}</p>:<Articles items={items.filter((r) => !past(r)).reverse()} />}
+          {items.every(past)?<p role="status">{t("No upcoming events match these filters.|該当する開催予定のイベントはありません。")}</p>:<Articles items={items.filter((r) => !past(r)).sort((a,b)=>a[3].localeCompare(b[3]))} />}
           <h3>{t("Past events|過去のイベント")}</h3>
           <Articles items={items.filter(past)} />
         </>
@@ -1409,7 +1421,7 @@ function SessionTiming({r,now}) {
  return <div class="sessionTiming"><I n="Clock" size={24}/><div><small>{t("Reviewed session schedule|確認済みの日程")}</small>
  <strong>{session.start.slice(0,16).replace("T"," ")} UTC</strong>{localeTime&&<span>{t("Your local time|現地時間")} · {localeTime}</span>}
  <span>{t("Speaker|講師")} · {session.speaker}</span>
- <span>{t(mode==="register"?"Registration open|受付中":mode==="replay"?"Sample replay available|参考録画あり":"Registration closed|受付終了")}</span></div></div>;
+ <span>{t(mode==="register"?"Registration open|受付中":mode==="replay"?"Replay available|録画あり":"Registration closed|受付終了")}</span></div></div>;
 }
 function Article() {
   const r = resource, now=useClock();
@@ -1424,9 +1436,14 @@ function Article() {
         </small>
         <p>{t(r[7])}</p>
         <SessionTiming r={r} now={now}/>
+        {r[0]==="events"&&<div class="sessionTiming"><I n="Clock"/><div>
+         <strong>{t(upcoming(r,now)?"Upcoming event|開催予定":"Past event|終了済み")}</strong>
+         <span>{r[3]} · {t(r[6])}</span>
+         {upcoming(r,now)&&r[1]==="tokyo"&&<>{external(r[8],"Organizer and event details|主催者と詳細")}{external("mailto:info@rxlogix.com?subject=PV%20Innovation%20Conference%20Japan%202027%20meeting","Request a meeting by email|面談をメールで依頼")}</>}
+        </div></div>}
       </div>
       {r[1] === "signal-detection" || sessionMode(r,now)==="replay" ? (
-        <Media kind="signal" />
+        <Media kind={r[10]?.media?"webinar":"signal"} replay={r[10]?.media}/>
       ) : r[0] === "podcasts" ? (
         <Media kind="audio" />
       ) : (
@@ -1446,7 +1463,7 @@ function Article() {
         {r[0]==="insights" && <p class="byline">{t("Illustrative editorial note · RxLogix website concept team|編集例・ウェブサイト提案チーム")}</p>}
         {r[0]==="publications" && <p class="byline">{t("Plain text file · UTF-8 · less than 1 KB|テキスト・UTF-8・1 KB未満")}</p>}
         {sessionMode(r,now)==="ended"&&<p>{t("Registration closed. A recording is not yet available.|受付終了。録画は未公開です。")}</p>}
-        {r[8] && (r[0]!=="events"||upcoming(r,now)) && (!r[10]||sessionMode(r,now)==="register") &&
+        {r[8] && r[1]!=="tokyo" && (r[0]!=="events"||upcoming(r,now)) && (!r[10]||sessionMode(r,now)==="register") &&
           external(
             r[8],
             (upcoming(r,now)||sessionMode(r,now)==="register")
@@ -1938,7 +1955,7 @@ const info = {
   ],
   "why-rxlogix": [
     "From intake to signal review|受付からシグナル評価まで",
-    "Compare migration work, recurring costs and review time. Check the evidence for each workflow before estimating a return.|共通基盤で症例評価、報告、シグナル担当者が同じ記録を利用できます。",
+    "Compare migration work, recurring costs and review time. Check the evidence for each workflow before estimating a return.|移行作業、継続費用、レビュー時間を比較し、収益を見積もる前に各業務の根拠を確認します。",
     "platform",
   ],
   "build-vs-buy": [
@@ -2126,7 +2143,12 @@ function Other() {
  ["roi","02","What could change?|導入効果は？","Use your own cost and time estimates.|自社の費用と時間の見積もりを使用します。"],
  ["trust","03","What needs verification?|確認事項は？","Review hosting and evidence requests.|ホスティングと必要な証拠を確認します。"]
  ].map(([p,n,title,body])=><A p={p}><b>{n}</b><span><strong>{t(title)}</strong>{t(body)}</span><I n="ArrowUpRight"/></A>)}</div>
- <h3>{t("Check the sources|資料を確認")}</h3><List paths={["platform/architecture",...(study?[article(study)]:[]),"regulatory-adoption","innovation"]}/><EvidenceMetrics/></>}
+ <h3>{t("Check the sources|資料を確認")}</h3>
+ <div class="evidenceList">
+ {study&&<A p={article(study)}><small>{t("Case study|導入事例")} · {study[3]}</small><strong>{t(study[2])}</strong><I n="ArrowUpRight"/></A>}
+ {updates.map(r=><A p={article(r)}><small>{t("Deployment|導入情報")} · {r[3]}</small><strong>{t(r[2])}</strong><I n="ArrowUpRight"/></A>)}
+ </div>
+ <List paths={["platform/architecture","regulatory-adoption","innovation"]}/><EvidenceMetrics/></>}
         {path === "innovation" && <><h3>{t("Published deployments|公表済みの導入事例")}</h3><Filter label="Product|製品" pair={updateFilter} items={productOptions.filter(([i])=>updates.some(r=>r[4]===i || (r[1]==="analytics"&&i===9)))}/>
           <Articles items={updates.filter(r=>!updateFilter[0]||r[4]==updateFilter[0]||r[1]==="analytics"&&updateFilter[0]==="9")}/>
           <details><summary>{t("Planned releases|リリース予定")}</summary><p>{t("No future release dates are confirmed here. Ask the product team for the current roadmap.|ここでは今後の日程は未確定です。最新の計画は製品担当者にお問い合わせください。")}</p>{link("contact")}</details></>}

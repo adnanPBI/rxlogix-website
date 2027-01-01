@@ -27,6 +27,8 @@ try:
  def post(w,**data):
   return sessions[w].post(base,headers={"Origin":base.split("?")[0]},auth=('writer',a) if w else ('reviewer',b),data=data,timeout=45)
  assert requests.get(base).status_code==401
+ assert sessions[True].get(base+'?key=users').status_code==404
+ assert post(True,act='create-user',role='reviewer').status_code in [400,403,404,422]
  r=post(True,act='draft',en='A test phrase',ja='テストです',source='Test')
  assert r.ok
  id=re.search('name=id value="([^"]+)"',r.text)[1]

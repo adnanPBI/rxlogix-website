@@ -95,3 +95,15 @@ Run the private scheduled snapshot worker with BACKUP_DIR pointing to a protecte
 Run tests/boundary.py with BROWSER set to Chromium for a disposable end-of-registration and resource withdrawal test. Run tests/editor.py only in a clean disposable checkout. Use tests/presentation.py for desktop and mobile captures. No customer inquiries are sent by those tests.
 
 The private desk requires both Basic credentials and an authenticator. Use separate random 20-byte secrets, each encoded as 32 Base32 characters, for EDITOR_TOTP and REVIEWER_TOTP. Enroll the assigned user privately for each role with a 30-second, six-digit TOTP. Never paste keys into this repository. The local desk refuses missing or shared factors, checks one-time use within the running process and expires role sessions after 15 minutes. Keep it on 127.0.0.1 only. Company identity integration and monitoring still require the operator.
+
+## Product media, events and partner routing
+
+After a build, run python tests/render_tours.py to refresh the 14 illustrative MP4s from the catalog, then rebuild to regenerate their captions. The visual examples use English titles and support both languages through captions, transcripts and step mode. They carry no customer records. For a webinar, only use previously cleared public files named public/media/replay-SLUG.mp4, replay-SLUG0.vtt and replay-SLUG1.vtt. The editor requires both transcript languages for custom recordings. Public assets are accessible by URL before a session ends. Stage embargoed material separately and publish only after clearance. Tokyo uses midnight after the published date until the organizer supplies its actual close.
+
+On the private test host with the same DATA_DIR, run node partner-queue.mjs implementation (or technology or services). To acknowledge append the returned reference. This is a local test inbox only. No corporate partner email, demo or CRM job is generated.
+
+## Migration and release checks
+
+Run python tests/migration.py page-sitemap.xml post-sitemap.xml category-sitemap.xml against saved public sitemap files. An optional STATS variable points to a private path,backlinks,visits CSV. Keep output private. Unmatched pages must remain on their original hosting. No retirement is inferred from missing traffic. The preview aliases apply only when both indexing and live leads are off. Before cutover, obtain written approval, enter reviewed mappings in src/redirects.json, and repeat the inventory with production flags in staging. Test slash variants separately.
+
+Run python tests/acceptance.py with BROWSER set to a Playwright-compatible executable. This checks accessible names and errors at half the viewport and twice the pixel density. Also test actual browser zoom, screen reader speech, desktop browsers and physical iOS and Android devices. The operations test exercises the daily callback, boots a restored staging server and uses a mock incident sink. Verify a real alert with IT and confirm the protected storage schedule before relying on it.

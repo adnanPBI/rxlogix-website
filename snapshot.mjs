@@ -4,7 +4,7 @@ import {createHash,randomUUID} from 'node:crypto';
 import {cpSync,mkdirSync,readFileSync,readdirSync,renameSync,writeFileSync,lstatSync,rmSync,existsSync} from 'node:fs';
 import {join,resolve} from 'node:path';
 import {pathToFileURL} from 'node:url';
-const sources=['package.json','package-lock.json','build.mjs','editor.mjs','offline.mjs','serve.mjs','snapshot.mjs','src','lib','api','public','render.yaml','dist','.redirect-map.json'];
+const sources=['partner-queue.mjs','package.json','package-lock.json','build.mjs','editor.mjs','offline.mjs','serve.mjs','snapshot.mjs','src','lib','api','public','render.yaml','dist','.redirect-map.json'];
 function inventory(root) {
  const result={};
  function visit(p){
@@ -47,6 +47,7 @@ export async function cycle(folder,alert=process.env.BACKUP_ALERT_URL){
   throw e;
  }
 }
+export function daily(run,schedule=setInterval){return schedule(run,86400000)}
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  process.umask(0o077);
  const [, ,action,source,dest]=process.argv;
@@ -54,6 +55,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
  else if(['once','daily'].includes(action)){
   const run=async()=>{try{console.log(await cycle(process.env.BACKUP_DIR))}catch{process.exitCode=1}};
   await run();
-  if(action==='daily')setInterval(run,86400000);
+  if(action==='daily')daily(run);
  }else throw Error('Expected once, daily or restore');
 }

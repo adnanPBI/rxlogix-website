@@ -160,6 +160,13 @@ createServer(async (req, res) => {
       if (k==="webinar" && (!session || !post.get("source")?.trim() ||
         resources.some(r=>r[0]==="webinars"&&r[1]===session.slug&&!r[10])))
         return res.writeHead(422).end("Use a unique session slug, valid dates and an official HTTPS registration URL.");
+      if(session?.media){
+        const base='public/media/'+session.media;
+        if(!existsSync(base+'.mp4')||![0,1].every(i=>{
+          const file=base+i+'.vtt';
+          return existsSync(file)&&/^WEBVTT[\s\S]*-->/.test(readFileSync(file,'utf8'));
+        }))return res.writeHead(422).end('Supply the public MP4 and both WebVTT caption files before linking a replay.');
+      }
       const evidence=k==="evidence"?evidenceDraft(post,a+"|"+b):null;
       if(k==="evidence"&&(!evidence||Date.parse(evidence.expiry)<=Date.now()))return res.writeHead(422).end("Enter a future expiry and complete evidence with a public HTTPS source.");
       history.push({
@@ -223,7 +230,9 @@ createServer(async (req, res) => {
     <label>Registration on rxlogix.com <input type=url name=registration required></label>
     <label>Product <select name=product>${modules.map((m,i)=>'<option value="'+i+'">'+clean(m[0])+'</option>').join("")}</select></label>
     <label>Domain <select name=domain>${domains.map((d,i)=>'<option value="'+i+'">'+clean(d[2].split("|")[0])+'</option>').join("")}</select></label>
-    <label>After close <select name=replay><option value="">No replay yet</option><option value=signal>Illustrative signal recording with captions</option></select></label>
+    <label>After close <select name=replay><option value="">No replay yet</option><option value=signal>Illustrative signal recording with captions</option><option value=custom>Already public recording with captions</option></select></label>
+    <p>For a public recording supply replay-&lt;slug&gt;.mp4 and replay-&lt;slug&gt;0.vtt (EN), 1.vtt (JA) in public/media. Never stage confidential material here.</p>
+    <label>English transcript<textarea name=transcriptEn></textarea></label><label>Japanese transcript<textarea name=transcriptJa></textarea></label>
     </fieldset>` : "";
   const field = fields[k],
     [en, ja] = field.copy.split("|");
@@ -259,7 +268,7 @@ createServer(async (req, res) => {
           clean(v.copy).replace("|", "<br>") +
           "</p><p>" +
           (v.evidence ? "<b>Evidence</b> "+clean(JSON.stringify(v.evidence))+"<br>" : "")+
-          (v.session ? "<b>Preview</b> · "+clean(v.session.speaker+" · "+v.session.start+" – "+v.session.end+" · /webinars/"+v.session.slug+"/ · "+v.session.link+" · "+modules[v.session.product][0]+" · "+domains[v.session.domain][0]+(v.session.replay?" · Signal replay":""))+"<br>" : "")+
+          (v.session ? "<b>Preview</b> · "+clean(v.session.speaker+" · "+v.session.start+" – "+v.session.end+" · /webinars/"+v.session.slug+"/ · "+v.session.link+" · "+modules[v.session.product][0]+" · "+domains[v.session.domain][0]+(v.session.media?" · "+v.session.media+" · "+v.session.transcript:v.session.replay?" · Signal replay":""))+"<br>" : "")+
           clean(v.source) +
           '</p><form method=post><input type=hidden name=id value="' +
           v.id +

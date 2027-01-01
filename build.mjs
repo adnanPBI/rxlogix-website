@@ -1,7 +1,10 @@
+import {chaptersFor,captions} from "./src/tours.js";
+import {workflows} from "./src/workflows.js";
 import { build } from "esbuild";
 import { render } from "preact-render-to-string";
 import fs from "node:fs";
 
+import previewAliases from "./src/preview-aliases.json" with {type:"json"};
 import redirects from "./src/redirects.json" with {type:"json"};
 import {redirectMap} from "./lib/redirects.js";
 
@@ -83,6 +86,9 @@ write(
       .join("") +
     "</svg>",
 );
+modules.forEach((m,i)=>["en","ja"].forEach((lang,l)=>{
+ write("media/overview-"+i+"-"+lang+".vtt",captions(chaptersFor(m,workflows[i]),l));
+}));
 const base =
   process.env.SITE_URL ||
   process.env.RENDER_EXTERNAL_URL ||
@@ -159,7 +165,15 @@ const times=[...projection.map(c=>c.expiry),...resources.flatMap(r=>{
  const rule=schedule[r[0]+"/"+r[1]];
  return [rule?.from||r[3]+"T00:00:00Z",rule?.until,r[9]];
 })].map(Date.parse).filter(x=>x>builtAt && x>Date.now());
-const manifest={keep:[...keep],aliases:Object.fromEntries(redirectMap(redirects,keep)),
+const aliases=redirectMap(redirects,keep);
+// Preview-only proposals never become production redirects without owner review.
+if(!live&&process.env.LIVE_LEADS!=="yes"){
+ for(const [path,target] of Object.entries(previewAliases)){
+  if(!keep.has(target)||!/^\/(?:[a-z0-9-]+\/)+$/.test(path)||path.startsWith("/api/"))throw Error("Bad preview alias");
+  for(const key of [path,path.slice(0,-1)])if(!aliases.has(key)&&!keep.has(key)&&!keep.has(key+"/"))aliases.set(key,target);
+ }
+}
+const manifest={keep:[...keep],aliases:Object.fromEntries(aliases),
  revision:stage,next:times.length?Math.min(...times):null};
 write(
   "sitemap.xml",

@@ -1,0 +1,17 @@
+{
+  "/platform/products/": "/platform/",
+  "/company/management-team/": "/leadership/",
+  "/partnership/": "/partners/",
+  "/case-study/": "/case-studies/",
+  "/contact-us/": "/contact/",
+  "/pv-data-hub/": "/platform/pv-datahub/",
+  "/rxlogix-artificial-intelligence/data-lake-and-data-hub/": "/platform/pv-datahub/",
+  "/rxlogix-pv-innovation-conference-japan-2027/": "/events/tokyo/",
+  "/nordic-pharmacovigilance-day-2026/": "/events/nordic/",
+  "/category/webinar/": "/webinars/",
+  "/category/events/": "/events/",
+  "/category/careers/": "/careers/",
+  "/category/news/": "/news/",
+  "/category/case-study/": "/case-studies/",
+  "/category/request-a-demo/": "/request-a-demo/"
+}
