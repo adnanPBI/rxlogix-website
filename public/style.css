@@ -1985,3 +1985,14 @@ summary:focus-visible,button:focus-visible,a:focus-visible {outline:3px solid #0
 .sessionTiming a{display:inline-flex;align-items:center;gap:6px;min-height:44px;text-underline-offset:4px}
 :focus-visible{outline:3px solid #126794;outline-offset:3px;box-shadow:0 0 0 3px white}
 @media(max-width:520px){.tour .tourChoice button{font-size:13px}.tour .tourChoice svg{display:none}.tour .overviewVideo{border-radius:8px}.evidenceList a{padding:21px 42px 24px 20px}}
+
+/* Focus remains visible below the sticky header at high magnification. */
+main:focus{outline:0;box-shadow:none}
+main :is(input,select,summary,button,a){scroll-margin-block:12px}
+.formStatus:not(:empty){display:block;color:#104852;background:#e9f8f4;padding:12px 15px;border-radius:10px;line-height:1.5}
+.formStatus:empty{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+.receiptCode{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.request [aria-invalid=true]{border:2px solid #a32028}
+.request .err{display:block;line-height:1.45;margin-block-start:5px}
+@media (forced-colors:active){:focus-visible{outline:3px solid Highlight!important}.request [aria-invalid=true]{border:3px double CanvasText}}
+@media (max-height:480px){.drawer{max-height:calc(100dvh - var(--top))}.tour{max-height:92dvh;overflow:auto}}

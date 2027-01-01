@@ -225,6 +225,7 @@ function Header() {
       set(open === k ? "" : k);
     },
     "aria-expanded": open === k,
+    "aria-controls": open === k ? "navigation-"+k : undefined,
   });
   const language = (
     <a
@@ -241,7 +242,7 @@ function Header() {
   );
   function panel(k) {
     return (
-      <div class={"panel " + (k === "platform" ? "mega" : "")}>
+      <div id={"navigation-"+k} class={"panel " + (k === "platform" ? "mega" : "")}>
         <div class="wrap">
           {k === "platform" && (
             <div class="menuGrid" aria-label={t("Fourteen platform modules|14のモジュール")}>
@@ -315,7 +316,7 @@ function Header() {
         </div>
       </div>
       {open === "mobile" && (
-        <div class="drawer">
+        <div id="navigation-mobile" role="navigation" aria-label={t("Mobile navigation|モバイルナビゲーション")} class="drawer">
           <div class="wrap row">
             {language}
             <A p="site-search" icon="Search" />
@@ -1580,6 +1581,7 @@ function Search({ compact = false }) {
 }
 function Demo() {
   let [busy, lock] = state(false),
+    [sample,setSample] = state(false),
     [err, error] = state({}),
     [live, mode] = state(false),
     [id, idSet] = state(""),
@@ -1629,7 +1631,7 @@ function Demo() {
               )
             : t("No recent request|最近の依頼はありません")}
         </h1>
-        <p>{receipt}</p>
+        <p class="receiptCode" role="status" aria-atomic="true">{receipt}</p>
         {receipt.startsWith("TEST") && testRoute && <div class="receiptRoute"><I n="CircleCheck" size={25}/><div><strong>{t("Test routing result|テスト振り分け結果")} · {testRoute}</strong><p>{t("Synthetic route only. No Salesforce or sales-team delivery was made.|テスト用の振り分けです。Salesforceや営業部門への送信は行われません。")}</p></div></div>}
         <p>
           {receipt &&
@@ -1658,7 +1660,13 @@ function Demo() {
       if (issue(k,data[k] || "")) errors[k] = issue(k,data[k] || "");
     error(errors);
     if (Object.keys(errors).length) {
-      form.current.elements[Object.keys(errors)[0]].focus();
+      const first=Object.keys(errors)[0];
+      requestAnimationFrame(()=>{
+        const field=form.current?.elements[first];
+        if(!field)return;
+        field.focus({preventScroll:true});
+        field.scrollIntoView({block:"center",behavior:"instant"});
+      });
       return;
     }
     submitting.current=true;
@@ -1751,7 +1759,7 @@ function Demo() {
         {link("safety-reporting")}
         {product!=="" && M[product] && <aside class="demoContext"><small>{t("Selected product|選択製品")}</small><strong>{M[product][0]}</strong><p>{t(M[product][3])}</p><A p={prod(Number(product))} c="line" icon="ArrowUpRight">{t("Review product|製品を見る")}</A></aside>}
       </div>
-      <form class="request" ref={form} onSubmit={submit} noValidate>
+      <form class="request" aria-label={t("Demo request|デモ依頼")} ref={form} onInput={()=>setSample(false)} onSubmit={submit} noValidate>
         {!live && (
           <button
             type="button"
@@ -1759,6 +1767,7 @@ function Demo() {
             onClick={() => {
               error(previous=>({server:previous.server,conflict:previous.conflict}));
               let f = form.current.elements;
+              setSample(true);
               f.person.value = "Alex Example";
               f.email.value = "alex@example.org";
               f.org.value = "Example Lab";
@@ -1769,6 +1778,7 @@ function Demo() {
             {t("Fill sample details|入力例を使用")}
           </button>
         )}
+        <span class="formStatus" role="status" aria-atomic="true">{busy?t("Sending request…|送信中…"):sample?t("Sample details filled. Review the five fields before submitting.|入力例を反映しました。送信前に5項目をご確認ください。"):""}</span>
         {Object.keys(labels).map((k) => {
           let props = {
             name: k,
@@ -1780,12 +1790,13 @@ function Demo() {
             onInput: e=>{
               if(err[k] && !issue(k,e.currentTarget.value)) error(prev=>({...prev,[k]:undefined}));
             },
+            "aria-labelledby": "field-"+k,
             "aria-invalid": !!err[k],
             "aria-describedby": err[k] ? k + "Err" : undefined,
           };
           return (
             <label>
-              {t(labels[k])}
+              <span id={"field-"+k}>{t(labels[k])}</span>
               {k === "country" || k === "product" ? (
                 <select
                   {...props}
@@ -1838,7 +1849,7 @@ function Demo() {
         }}>{t("Start a new request|新規依頼を開始")}</button>}
         <button disabled={busy || !id || !!err.conflict} class="btn">
           {busy
-            ? "…"
+            ? t("Sending…|送信中…")
             : t(
                 err.server
                   ? "Retry|再試行"
@@ -2273,7 +2284,7 @@ export function app(p, j) {
   return (
     <>
       <Header />
-      <main id="main">
+      <main id="main" tabindex="-1">
         <Parent />
         <Content />
       </main>

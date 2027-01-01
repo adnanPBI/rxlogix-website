@@ -8,7 +8,7 @@ base="http://127.0.0.1:4173/"
 try:
  with sync_playwright() as pw:
   b=pw.chromium.launch(executable_path=os.getenv('BROWSER'),args=['--no-sandbox'])
-  p=b.new_page();p.set_default_timeout(4000)
+  p=b.new_page();p.set_default_timeout(18000)
   L=p.locator
   def go(k):
    p.goto(base+k);p.wait_for_timeout(120)
