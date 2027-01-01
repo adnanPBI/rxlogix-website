@@ -11,6 +11,8 @@ import {
 import { modules, domains, resources } from "./src/data.js";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import {challenge} from "./lib/editor-access.js";
+const verified=challenge(process.env);
 const editors = {
   writer: process.env.EDITOR_KEY,
   reviewer: process.env.REVIEWER_KEY,
@@ -126,6 +128,7 @@ createServer(async (req, res) => {
     return res
       .writeHead(401, { "WWW-Authenticate": 'Basic realm="Editorial"' })
       .end();
+  if(!await verified(req,res,role))return;
   const url = new URL(req.url, "http://" + address),
     k = url.searchParams.get("key") || "modules.0.3";
   if (!Object.hasOwn(fields, k)) return res.writeHead(404).end();

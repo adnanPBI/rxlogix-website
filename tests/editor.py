@@ -4,14 +4,28 @@ from pathlib import Path
 assert not Path('.editor').exists() and Path('src/approved.json').read_text().strip()=='{}'
 a=secrets.token_hex(20);b=secrets.token_hex(20)
 base='http://127.0.0.1:4180'
-p=subprocess.Popen(['node','editor.mjs'],env={**os.environ,'EDITOR_KEY':a,'REVIEWER_KEY':b})
+import base64,hashlib,hmac,struct
+seeds=[base64.b32encode(secrets.token_bytes(20)).decode() for i in range(2)]
+p=subprocess.Popen(['node','editor.mjs'],env={**os.environ,'EDITOR_KEY':a,'REVIEWER_KEY':b,'EDITOR_TOTP':seeds[0],'REVIEWER_TOTP':seeds[1]})
 try:
  for _ in range(100):
   try:
    if requests.get(base,timeout=1).status_code==401: break
   except requests.ConnectionError: time.sleep(.15)
+ sessions={}
+ for i,auth in enumerate([("writer",a),("reviewer",b)]):
+  client=requests.Session()
+  client.auth=auth
+  assert client.get(base).status_code==403
+  raw=hmac.new(base64.b32decode(seeds[i]),struct.pack(">Q",int(time.time())//30),hashlib.sha1).digest()
+  offset=raw[-1]&15
+  code="%06d"%((int.from_bytes(raw[offset:offset+4],"big")&0x7fffffff)%1000000)
+  check=dict(headers={"Origin":base},data={"code":code},allow_redirects=False)
+  assert client.post(base+"/verify",**check).status_code==303
+  assert requests.post(base+"/verify",auth=auth,**check).status_code==403
+  sessions[i==0]=client
  def post(w,**data):
-  return requests.post(base,headers={"Origin":base.split("?")[0]},auth=('writer',a) if w else ('reviewer',b),data=data,timeout=45)
+  return sessions[w].post(base,headers={"Origin":base.split("?")[0]},auth=('writer',a) if w else ('reviewer',b),data=data,timeout=45)
  assert requests.get(base).status_code==401
  r=post(True,act='draft',en='A test phrase',ja='テストです',source='Test')
  assert r.ok
